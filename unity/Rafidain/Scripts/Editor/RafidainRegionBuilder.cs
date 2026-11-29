@@ -1513,6 +1513,7 @@ namespace Rafidain.EditorTools
             if (RealAssets.Prefabs("Rocks").Length == 0) return;
             var cliffs = new GameObject("Cliff Rocks").transform;
             cliffs.SetParent(parent);
+            int placedCliff = 0;
             for (float z = 20f; z < Size - 30f; z += 7f)
             {
                 for (int side = -1; side <= 1; side += 2)
@@ -1528,11 +1529,14 @@ namespace Rafidain.EditorTools
                         if (h < WaterLevel + 1f) break;
                         float scale = Random.Range(3.5f, 8f);
                         var go = RealAssets.Place("Rocks", cliffs, new Vector3(x + side * 2f, h - scale * 0.4f, z + Random.Range(-2.5f, 2.5f)), Random.Range(0f, 360f), scale);
-                        if (go != null) go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f));
+                        if (go != null) { go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f)); placedCliff++; }
                         break;
                     }
                 }
             }
+            var sample = cliffs.childCount > 0 ? cliffs.GetChild(0) : null;
+            Debug.Log($"[Rafidain] {R.name}: {placedCliff} real rocks on the valley walls" +
+                (sample != null ? $" (first at {sample.position}, scale {sample.localScale.x:0.###})" : ""));
         }
 
         static void ScatterNature(Transform world, TerrainData td, Material bark, Material leaves, Material rock)
