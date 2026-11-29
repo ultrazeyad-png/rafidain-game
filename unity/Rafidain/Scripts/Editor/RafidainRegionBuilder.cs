@@ -1504,6 +1504,37 @@ namespace Rafidain.EditorTools
         // Nature
         // =====================================================================
 
+        /// <summary>
+        /// With real rock models available, line the steep valley walls beside the road with big scanned rocks,
+        /// so the stretched terrain texture on the cliffs is hidden behind real stone.
+        /// </summary>
+        static void DressCliffs(Transform parent, TerrainData td)
+        {
+            if (RealAssets.Prefabs("Rocks").Length == 0) return;
+            var cliffs = new GameObject("Cliff Rocks").transform;
+            cliffs.SetParent(parent);
+            for (float z = 20f; z < Size - 30f; z += 7f)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float rx = RoadX(z);
+                    for (float d = 7f; d < 70f; d += 2f)
+                    {
+                        float x = rx + side * d;
+                        if (x < 5f || x > Size - 5f) break;
+                        float u = x / Size, v = z / Size;
+                        if (td.GetSteepness(u, v) < 34f) continue;
+                        float h = td.GetInterpolatedHeight(u, v);
+                        if (h < WaterLevel + 1f) break;
+                        float scale = Random.Range(3.5f, 8f);
+                        var go = RealAssets.Place("Rocks", cliffs, new Vector3(x + side * 2f, h - scale * 0.4f, z + Random.Range(-2.5f, 2.5f)), Random.Range(0f, 360f), scale);
+                        if (go != null) go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f));
+                        break;
+                    }
+                }
+            }
+        }
+
         static void ScatterNature(Transform world, TerrainData td, Material bark, Material leaves, Material rock)
         {
             var forest = new GameObject("Oak Forest").transform;
@@ -1540,6 +1571,7 @@ namespace Rafidain.EditorTools
 
             var rocks = new GameObject("Rocks").transform;
             rocks.SetParent(world);
+            DressCliffs(rocks, td);
             placed = 0; tries = 0;
             while (placed < 220 && tries < 6000)
             {
