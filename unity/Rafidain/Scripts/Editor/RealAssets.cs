@@ -120,6 +120,28 @@ namespace Rafidain.EditorTools
             }
         }
 
+        static string albedoGuess;
+
+        /// <summary>Average colour of a texture (read through a tiny render texture, works on non-readable imports).</summary>
+        static Color Average(string texPath)
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null) return Color.gray;
+            var rt = RenderTexture.GetTemporary(8, 8, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var prev = RenderTexture.active;
+            Graphics.Blit(tex, rt);
+            RenderTexture.active = rt;
+            var read = new Texture2D(8, 8, TextureFormat.RGBA32, false);
+            read.ReadPixels(new Rect(0, 0, 8, 8), 0, 0);
+            read.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            Color sum = Color.clear;
+            foreach (var c in read.GetPixels()) sum += c;
+            Object.DestroyImmediate(read);
+            return sum / 64f;
+        }
+
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
 
         /// <summary>
@@ -137,14 +159,31 @@ namespace Rafidain.EditorTools
                 .Select(g => AssetDatabase.GUIDToAssetPath(g)).ToArray();
             string Find(params string[] keys) => texs.FirstOrDefault(t =>
             {
-                string n = System.IO.Path.GetFileNameWithoutExtension(t).ToLowerInvariant();
+                string n = System.IO.Path.GetFileName(t).ToLowerInvariant();
                 return keys.Any(k => n.Contains(k));
             });
-            string albedo = Find("basecolor", "albedo", "diffuse", "_color", "_col");
+            string albedo = Find("basecolor", "albedo", "diffuse", "_color", "_col", "_d.", "_b.");
+            string normal = Find("normal", "_nrm", "_nor", "_n.");
+            // names vary between sources: fall back to looking at the pictures themselves
+            if (albedo == null || normal == null)
+            {
+                float bestSat = 0.08f;
+                foreach (var t in texs)
+                {
+                    var avg = Average(t);
+                    bool looksNormal = avg.b > 0.7f && Mathf.Abs(avg.r - 0.5f) < 0.12f && Mathf.Abs(avg.g - 0.5f) < 0.12f;
+                    if (looksNormal) { if (normal == null) normal = t; continue; }
+                    Color.RGBToHSV(avg, out _, out float sat, out _);
+                    if (albedo == null && sat > bestSat) { bestSat = sat; albedoGuess = t; }
+                }
+                if (albedo == null) albedo = albedoGuess;
+                albedoGuess = null;
+            }
             if (albedo == null) { matCache[path] = null; return null; }
-            string normal = Find("normal", "_nrm", "_nor");
+            Debug.Log($"[Rafidain] material for {System.IO.Path.GetFileName(path)}: colour = {System.IO.Path.GetFileName(albedo)}, normal = {(normal != null ? System.IO.Path.GetFileName(normal) : "none")}");
             string matPath = dir + "/" + System.IO.Path.GetFileNameWithoutExtension(path) + "_URP.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat != null) { AssetDatabase.DeleteAsset(matPath); mat = null; }
             if (mat == null)
             {
                 var sh = Shader.Find("Universal Render Pipeline/Lit");
