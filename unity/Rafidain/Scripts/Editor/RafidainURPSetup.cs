@@ -83,7 +83,11 @@ namespace Rafidain.EditorTools
             void SetInt(string name, int v) { var p = so.FindProperty(name); if (p != null) p.intValue = v; }
             void SetBool(string name, bool v) { var p = so.FindProperty(name); if (p != null) p.boolValue = v; }
             SetInt("m_MainLightShadowmapResolution", isHigh ? 4096 : 1024);
-            SetInt("m_AdditionalLightsShadowmapResolution", isHigh ? 2048 : 512);
+            SetInt("m_AdditionalLightsShadowmapResolution", isHigh ? 4096 : 1024);
+            // per-light tiers: flames use "medium", so several fit in the atlas at once
+            SetInt("m_AdditionalLightsShadowResolutionTierLow", isHigh ? 256 : 128);
+            SetInt("m_AdditionalLightsShadowResolutionTierMedium", isHigh ? 512 : 256);
+            SetInt("m_AdditionalLightsShadowResolutionTierHigh", isHigh ? 1024 : 512);
             SetBool("m_SoftShadowsSupported", true);
             SetInt("m_SoftShadowQuality", isHigh ? 3 : 1);
             SetBool("m_AdditionalLightShadowsSupported", true);

@@ -273,6 +273,9 @@ namespace Rafidain.EditorTools
             b.bonfireId = id;
             b.displayName = display;
             b.fireLight = light;
+            // a point light needs 6 shadow maps: keep each one small so all the flames fit in the shadow atlas
+            var lightData = light.GetUniversalAdditionalLightData();
+            if (lightData != null) lightData.additionalLightsShadowResolutionTier = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow;
             b.spawnPoint = spawn;
             return b;
         }
