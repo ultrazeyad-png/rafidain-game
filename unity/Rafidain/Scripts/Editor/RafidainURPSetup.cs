@@ -99,11 +99,8 @@ namespace Rafidain.EditorTools
             if (list == null) return;
 
             System.Type ssaoType = null;
-            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
-            {
-                ssaoType = asm.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
-                if (ssaoType != null) break;
-            }
+            foreach (var t in UnityEditor.TypeCache.GetTypesDerivedFrom<ScriptableRendererFeature>())
+                if (t.FullName == "UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion") { ssaoType = t; break; }
             if (ssaoType == null) return;
 
             foreach (var data in list)
