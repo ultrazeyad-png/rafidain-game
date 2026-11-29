@@ -709,6 +709,9 @@ namespace Rafidain.EditorTools
 
                 EditorUtility.DisplayProgressBar("Rafidain", "Optimising (LODs, shadows, batching)…", 0.97f);
                 Optimize(world.gameObject);
+                foreach (var l in Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+                    if (l.type != LightType.Directional && l.GetComponentInParent<Bonfire>() == null)
+                        l.shadows = LightShadows.None;
                 var sysGo = GameObject.Find("_Game");
                 if (sysGo != null && sysGo.GetComponent<PerformanceTuner>() == null) sysGo.AddComponent<PerformanceTuner>();
 
@@ -1704,23 +1707,23 @@ namespace Rafidain.EditorTools
         // Ripple normal maps for the river/lake: tileable sine-wave sums, scrolled at runtime by WaterFlow
         static void SetupWaterMaterial(Material water)
         {
-            var nrm = WaterNormal("WaterRipples", 7, 0.9f);
-            var nrm2 = WaterNormal("WaterRipplesFine", 23, 0.5f);
+            var nrm = WaterNormal("WaterWaves", 9, 0.55f);
+            var nrm2 = WaterNormal("WaterWavesFine", 26, 0.35f);
             water.SetColor("_BaseColor", new Color(0.07f, 0.15f, 0.16f));
             water.SetFloat("_Smoothness", 0.96f);
             water.SetFloat("_Metallic", 0.05f);
             if (nrm != null)
             {
                 water.SetTexture("_BumpMap", nrm);
-                water.SetFloat("_BumpScale", 0.6f);
+                water.SetFloat("_BumpScale", 0.45f);
                 water.EnableKeyword("_NORMALMAP");
-                water.mainTextureScale = new Vector2(60f, 60f);
+                water.mainTextureScale = new Vector2(26f, 26f);
             }
             if (nrm2 != null && water.HasProperty("_DetailNormalMap"))
             {
                 water.SetTexture("_DetailNormalMap", nrm2);
                 water.SetFloat("_DetailNormalMapScale", 0.5f);
-                water.SetVector("_DetailAlbedoMap_ST", new Vector4(140f, 140f, 0f, 0f));
+                water.SetVector("_DetailAlbedoMap_ST", new Vector4(85f, 85f, 0f, 0f));
                 water.EnableKeyword("_DETAIL_MULX2");
             }
             EditorUtility.SetDirty(water);
@@ -1731,16 +1734,20 @@ namespace Rafidain.EditorTools
             string path = $"{Gen}/{name}.png";
             var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (existing != null) return existing;
-            const int S = 256;
+            // many small waves in every direction: reads as moving water, not as a grid of rings
+            const int S = 512;
             var rng = new System.Random(baseFreq * 31);
-            int waves = 6;
+            int waves = 32;
             var kx = new int[waves]; var ky = new int[waves]; var ph = new float[waves]; var amp = new float[waves];
             for (int w = 0; w < waves; w++)
             {
-                kx[w] = rng.Next(-baseFreq, baseFreq + 1);
-                ky[w] = rng.Next(1, baseFreq + 1);
+                float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float f = baseFreq * (0.45f + (float)rng.NextDouble() * 1.4f);
+                kx[w] = Mathf.RoundToInt(Mathf.Cos(ang) * f);
+                ky[w] = Mathf.RoundToInt(Mathf.Sin(ang) * f);
+                if (kx[w] == 0 && ky[w] == 0) ky[w] = 1;
                 ph[w] = (float)rng.NextDouble() * Mathf.PI * 2f;
-                amp[w] = 1f / (1f + w * 0.6f);
+                amp[w] = (0.4f + (float)rng.NextDouble() * 0.6f) / Mathf.Sqrt(kx[w] * kx[w] + ky[w] * ky[w]);
             }
             var tex = new Texture2D(S, S, TextureFormat.RGB24, false);
             for (int y = 0; y < S; y++)
@@ -1755,7 +1762,7 @@ namespace Rafidain.EditorTools
                         dx += c * kx[w];
                         dy += c * ky[w];
                     }
-                    var n = new Vector3(-dx * strength * 0.08f, -dy * strength * 0.08f, 1f).normalized;
+                    var n = new Vector3(-dx * strength * 0.12f, -dy * strength * 0.12f, 1f).normalized;
                     tex.SetPixel(x, y, new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f));
                 }
             }
@@ -1771,6 +1778,11 @@ namespace Rafidain.EditorTools
         // Small props stop casting shadows and fade out at distance; static props get batched.
         static void Optimize(GameObject root)
         {
+            // only the flames cast point-light shadows; lanterns, windows and glows don't (keeps the shadow atlas sharp)
+            foreach (var l in root.GetComponentsInChildren<Light>(true))
+                if (l.type != LightType.Directional && l.GetComponentInParent<Bonfire>() == null)
+                    l.shadows = LightShadows.None;
+
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var go = r.gameObject;
