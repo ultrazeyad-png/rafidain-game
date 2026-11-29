@@ -1206,8 +1206,10 @@ namespace Rafidain.EditorTools
                 // a real photographed sky (Poly Haven HDRI), tinted to the governorate's mood
                 var sky = new Material(panoShader);
                 sky.SetTexture("_MainTex", hdri);
-                sky.SetColor("_Tint", Color.Lerp(Color.gray, m.skyTint * 2f, 0.35f));
-                sky.SetFloat("_Exposure", 1.0f);
+                sky.SetColor("_Tint", Color.Lerp(new Color(0.5f, 0.5f, 0.5f), m.skyTint, 0.25f));
+                sky.SetFloat("_Exposure", 0.75f);
+                sky.SetFloat("_Mapping", 1f);       // latitude-longitude (a normal HDRI)
+                sky.SetFloat("_ImageType", 0f);     // full 360°
                 sky.SetFloat("_Rotation", m.sunYaw + 180f);
                 AssetDatabase.CreateAsset(sky, $"{Gen}/{R.id}_Sky.mat");
                 RenderSettings.skybox = sky;
@@ -1233,6 +1235,15 @@ namespace Rafidain.EditorTools
             RenderSettings.ambientSkyColor = m.ambientSky;
             RenderSettings.ambientEquatorColor = m.ambientEquator;
             RenderSettings.ambientGroundColor = new Color(0.12f, 0.10f, 0.09f);
+            if (hdri != null)
+            {
+                // with a photographed sky, the light and reflections come from the sky itself
+                RenderSettings.ambientMode = AmbientMode.Skybox;
+                RenderSettings.ambientIntensity = 1f;
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+                RenderSettings.fogDensity = m.fogDensity * 0.6f;
+                DynamicGI.UpdateEnvironment();
+            }
             return sun;
         }
 
@@ -1557,7 +1568,7 @@ namespace Rafidain.EditorTools
             var cliffs = new GameObject("Cliff Rocks").transform;
             cliffs.SetParent(parent);
             int placedCliff = 0;
-            for (float z = 20f; z < Size - 30f; z += 7f)
+            for (float z = 20f; z < Size - 30f; z += 9f)
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -1570,17 +1581,14 @@ namespace Rafidain.EditorTools
                         if (td.GetSteepness(u, v) < 34f) continue;
                         float h = td.GetInterpolatedHeight(u, v);
                         if (h < WaterLevel + 1f) break;
-                        // a row at the foot of the wall, then bigger stones stepping up the face
-                        for (int tier = 0; tier < 3; tier++)
+                        // one row of big stones at the foot of the wall, half buried, with gaps like a real scree
+                        if (Random.value < 0.35f) break;
+                        float scale = Random.Range(2.5f, 5f);
+                        var go = RealAssets.Place("Rocks", cliffs, new Vector3(x + side * 1.5f, h, z + Random.Range(-3f, 3f)), Random.Range(0f, 360f), scale, 0.45f);
+                        if (go != null)
                         {
-                            float tx = x + side * tier * 11f;
-                            if (tx < 5f || tx > Size - 5f) break;
-                            float tu = tx / Size;
-                            if (tier > 0 && td.GetSteepness(tu, v) < 28f) break;
-                            float th = td.GetInterpolatedHeight(tu, v);
-                            float scale = Random.Range(3.5f, 8f) * (1f + tier * 0.45f);
-                            var go = RealAssets.Place("Rocks", cliffs, new Vector3(tx + side * 2f, th - scale * 0.4f, z + Random.Range(-2.5f, 2.5f)), Random.Range(0f, 360f), scale);
-                            if (go != null) { go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f)); placedCliff++; }
+                            go.transform.rotation = Quaternion.Euler(Random.Range(-6f, 6f), go.transform.eulerAngles.y, Random.Range(-6f, 6f));
+                            placedCliff++;
                         }
                         break;
                     }
@@ -1606,7 +1614,7 @@ namespace Rafidain.EditorTools
                 if (!IsFreeGround(x, z, 14f)) continue;
 
                 float s = Random.Range(0.8f, 1.4f);
-                if (RealAssets.Place("Trees", forest, new Vector3(x, h - 0.3f, z), Random.Range(0f, 360f), s) != null) { placed++; continue; }
+                if (RealAssets.Place("Trees", forest, new Vector3(x, h, z), Random.Range(0f, 360f), s) != null) { placed++; continue; }
                 var tree = new GameObject("Oak").transform;
                 tree.SetParent(forest);
                 tree.position = new Vector3(x, h - 0.3f, z);
@@ -1636,7 +1644,7 @@ namespace Rafidain.EditorTools
                 if (!IsFreeGround(x, z, 10f)) continue;
                 float h = td.GetInterpolatedHeight(x / Size, z / Size);
                 float s = Random.Range(1.5f, h > 60f ? 10f : 4.5f);
-                if (RealAssets.Place("Rocks", rocks, new Vector3(x, h - s * 0.1f, z), Random.Range(0f, 360f), s * 0.5f) != null) { placed++; continue; }
+                if (RealAssets.Place("Rocks", rocks, new Vector3(x, h, z), Random.Range(0f, 360f), s * 0.4f) != null) { placed++; continue; }
                 var r = MeshObj("Rock", rocks, ProceduralMeshes.Rock(Random.Range(0, 10)), rock,
                     new Vector3(x, h + s * 0.05f, z), new Vector3(s, s * Random.Range(0.7f, 1.2f), s),
                     Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(0f, 360f), Random.Range(-8f, 8f)), true);
@@ -1674,7 +1682,7 @@ namespace Rafidain.EditorTools
                 if (h < WaterLevel + 1f || h > 50f) continue;
                 if (Mathf.Abs(x - RoadX(z)) < 16f) continue;
 
-                if (RealAssets.Place("Palms", grove, new Vector3(x, h - 0.2f, z), Random.Range(0f, 360f), Random.Range(0.85f, 1.2f)) != null) { placed++; continue; }
+                if (RealAssets.Place("Palms", grove, new Vector3(x, h, z), Random.Range(0f, 360f), Random.Range(0.85f, 1.2f)) != null) { placed++; continue; }
                 var palm = new GameObject("Palm").transform;
                 palm.SetParent(grove);
                 palm.position = new Vector3(x, h - 0.2f, z);
@@ -1909,7 +1917,7 @@ namespace Rafidain.EditorTools
                 if (h < WaterLevel + 1f || h > 110f || td.GetSteepness(u, v) > 32f) continue;
                 if (!IsFreeGround(x, z, 3f)) continue;
                 float sz = Random.Range(1.2f, 2.8f);
-                if (RealAssets.Place("Bushes", bushes, new Vector3(x, h - 0.05f, z), Random.Range(0f, 360f), sz * 0.6f) != null) { placed++; continue; }
+                if (RealAssets.Place("Bushes", bushes, new Vector3(x, h, z), Random.Range(0f, 360f), sz * 0.6f) != null) { placed++; continue; }
                 var b = MeshObj("Bush", bushes, ProceduralMeshes.Canopy(Random.Range(0, 6)), Random.value < 0.5f ? leaves : dark,
                     new Vector3(x, h + sz * 0.25f, z), new Vector3(sz, sz * 0.7f, sz), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), false);
                 b.isStatic = true;

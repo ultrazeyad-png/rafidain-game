@@ -64,7 +64,9 @@ namespace Rafidain.EditorTools
         }
 
         /// <summary>Places a random real model of this kind; returns null when the folder is empty (use the placeholder).</summary>
-        public static GameObject Place(string kind, Transform parent, Vector3 position, float yaw, float scale)
+        /// <param name="position">point on the ground</param>
+        /// <param name="sink">how much of the model's height goes below the ground (rocks look natural half buried)</param>
+        public static GameObject Place(string kind, Transform parent, Vector3 position, float yaw, float scale, float sink = -1f)
         {
             var all = Prefabs(kind);
             if (all.Length == 0) return null;
@@ -86,6 +88,15 @@ namespace Rafidain.EditorTools
             float target = BaseSize(kind) * scale;
             go.transform.localScale = src.transform.localScale * (measured > 0.001f ? target / measured : scale);
             go.isStatic = true;
+
+            // sit the model on the ground by its real bottom, not by its pivot (Megascans pivots are often in the middle)
+            if (sink < 0f) sink = kind == "Rocks" ? 0.35f : kind == "Bushes" ? 0.08f : 0.03f;
+            any = false;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (any) go.transform.position += Vector3.up * (position.y - sink * b.size.y - b.min.y);
             var mat = MaterialFor(src);
             if (mat != null)
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
