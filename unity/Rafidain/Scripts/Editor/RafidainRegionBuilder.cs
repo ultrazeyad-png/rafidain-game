@@ -1411,6 +1411,9 @@ namespace Rafidain.EditorTools
                             float hgt = floors * 3.4f + Random.Range(0f, 0.8f);
                             var mat = walls[Random.Range(0, walls.Length)];
 
+                            // a real house model (Nature/Houses) takes the lot when there is one
+                            if (RealAssets.Place("Houses", town, new Vector3(lc.x, TownHeight, lc.y), Random.Range(0, 4) * 90f, Mathf.Max(w, d)) != null) continue;
+
                             var house = RafidainSceneBuilder.Prim(PrimitiveType.Cube, "House", town,
                                 new Vector3(lc.x, TownHeight + hgt * 0.5f - 0.3f, lc.y), new Vector3(w, hgt, d), mat);
                             house.isStatic = true;

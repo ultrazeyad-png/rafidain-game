@@ -24,7 +24,7 @@ namespace Rafidain.EditorTools
         [MenuItem("Rafidain/Real Assets/Create Folders")]
         public static void CreateFolders()
         {
-            foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms", "Grass", "Sky" }) RafidainSceneBuilder.EnsureFolder($"{NatureRoot}/{k}");
+            foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms", "Houses", "Grass", "Sky" }) RafidainSceneBuilder.EnsureFolder($"{NatureRoot}/{k}");
             foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry" })
                 RafidainSceneBuilder.EnsureFolder($"{SoundRoot}/{k}");
             AssetDatabase.Refresh();
@@ -36,7 +36,7 @@ namespace Rafidain.EditorTools
         {
             ClearCache();
             var lines = new List<string>();
-            foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms" }) lines.Add($"{k}: {Prefabs(k).Length} models");
+            foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms", "Houses" }) lines.Add($"{k}: {Prefabs(k).Length} models");
             lines.Add($"Grass: {Textures("Grass").Length} textures");
             lines.Add($"Sky: {(Sky() != null ? "yes" : "no")}");
             foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry" })
@@ -90,7 +90,7 @@ namespace Rafidain.EditorTools
             go.isStatic = true;
 
             // sit the model on the ground by its real bottom, not by its pivot (Megascans pivots are often in the middle)
-            if (sink < 0f) sink = kind == "Rocks" ? 0.35f : kind == "Bushes" ? 0.08f : 0.03f;
+            if (sink < 0f) sink = kind == "Rocks" ? 0.35f : kind == "Bushes" ? 0.08f : kind == "Houses" ? 0.01f : 0.03f;
             any = false;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
@@ -98,7 +98,7 @@ namespace Rafidain.EditorTools
             }
             if (any) go.transform.position += Vector3.up * (position.y - sink * b.size.y - b.min.y);
             // Furat must not walk through rocks and trunks: give them real collision
-            if (kind == "Rocks" || kind == "Trees" || kind == "Palms")
+            if (kind == "Rocks" || kind == "Trees" || kind == "Palms" || kind == "Houses")
                 foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
                     if (mf.sharedMesh != null && mf.GetComponent<Collider>() == null)
                         mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
@@ -122,6 +122,7 @@ namespace Rafidain.EditorTools
                 case "Trees": return 8f;
                 case "Palms": return 10f;
                 case "Bushes": return 1.3f;
+                case "Houses": return 1f;      // scale = the footprint width in metres
                 default: return 2f;     // rocks
             }
         }
