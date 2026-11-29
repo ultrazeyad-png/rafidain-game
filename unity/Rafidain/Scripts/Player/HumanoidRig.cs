@@ -15,6 +15,11 @@ namespace Rafidain
         public float cyclesPerMeter = 0.33f;
         [Tooltip("Lies on the ground (used by the opening scene: Furat asleep by the flame).")]
         public bool lyingDown;
+        [Tooltip("Walking speed driven by a cutscene when there is no controller (-1 = off).")]
+        public float cinematicSpeed = -1f;
+
+        /// <summary>Raise the weapon arm as if striking (cutscenes).</summary>
+        public void PlayReach(float seconds) => attackT = seconds;
 
         PlayerController pc;
         PlayerCombat combat;
@@ -55,10 +60,15 @@ namespace Rafidain
         {
             if (body == null) return;
             float dt = Time.deltaTime;
-            float speed = pc != null ? pc.CurrentSpeed : ai != null ? ai.CurrentSpeed : 0f;
+            float speed = pc != null ? pc.CurrentSpeed : ai != null ? ai.CurrentSpeed : Mathf.Max(0f, cinematicSpeed);
             bool dead = lyingDown || (stats != null && stats.IsDead) || (ai != null && ai.IsDead);
 
+            float prevPhase = phase;
             phase += speed * cyclesPerMeter * Mathf.PI * 2f * dt;
+            // a footstep every half stride (only Furat, to keep the soundscape clean)
+            if (pc != null && speed > 0.8f && Mathf.FloorToInt(prevPhase / Mathf.PI) != Mathf.FloorToInt(phase / Mathf.PI)
+                && AudioManager.Instance != null)
+                AudioManager.At(AudioManager.Instance.step, transform.position + Vector3.down * 0.9f, 0.45f, 0.12f);
             float amt = Mathf.Clamp01(speed / 4.5f);
             float swing = Mathf.Sin(phase) * strideAngle * amt;
 
@@ -101,6 +111,14 @@ namespace Rafidain
                 roll = Quaternion.Euler(360f * Mathf.SmoothStep(0f, 1f, k), 0f, 0f);
                 rollDrop = Vector3.down * Mathf.Sin(k * Mathf.PI) * 0.45f;
                 if (k >= 1f) rollT = -1f;
+            }
+
+            // staggered enemy: sinks to one knee, open for execution
+            if (ai != null && ai.IsStaggered)
+            {
+                body.localRotation = Quaternion.Euler(28f, 0f, 0f);
+                body.localPosition = bodyBase + Vector3.down * 0.35f;
+                return;
             }
 
             Quaternion flinch = Quaternion.identity;

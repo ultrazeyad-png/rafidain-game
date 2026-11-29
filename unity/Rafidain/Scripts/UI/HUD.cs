@@ -19,7 +19,11 @@ namespace Rafidain
         RectTransform hpFill, stFill, bossFill;
         Text embersText, flaskText, promptText, messageText, bossName, deathText, lostMarker;
         GameObject bossRoot;
-        CanvasGroup deathGroup, messageGroup;
+        CanvasGroup deathGroup, messageGroup, blackGroup, victoryGroup;
+        Text victoryText, victorySub, bossTitle, bossEpithet;
+        CanvasGroup bossTitleGroup;
+        RectTransform bossTitleRt;
+        RectTransform deathTextRt, victoryTextRt;
         RectTransform compass;
         readonly Text[] cardinals = new Text[8];
         static readonly string[] CardinalNames = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
@@ -44,6 +48,7 @@ namespace Rafidain
 
         void Start()
         {
+            StartCoroutine(Arrival());
             if (player == null) player = FindAnyObjectByType<PlayerStats>();
             if (Camera.main != null)
             {
@@ -82,6 +87,18 @@ namespace Rafidain
             dialogCo = StartCoroutine(HideDialogLater(seconds));
         }
 
+        /// <summary>Show a dialog after a delay (a memory after the shard text).</summary>
+        public void ShowDialogLater(string speaker, string body, float delay, float seconds)
+        {
+            StartCoroutine(DialogLater(speaker, body, delay, seconds));
+        }
+
+        IEnumerator DialogLater(string speaker, string body, float delay, float seconds)
+        {
+            yield return new WaitForSeconds(delay);
+            ShowDialog(speaker, body, seconds);
+        }
+
         public void HideDialog()
         {
             if (dialogRoot != null) dialogRoot.SetActive(false);
@@ -112,12 +129,14 @@ namespace Rafidain
             boss = e;
             bossName.text = ArabicText.Fix(e.displayName);
             bossRoot.SetActive(true);
+            if (AudioManager.Instance != null) AudioManager.Instance.BossMusic(true);
         }
 
         public void HideBoss()
         {
             boss = null;
             if (bossRoot != null) bossRoot.SetActive(false);
+            if (AudioManager.Instance != null) AudioManager.Instance.BossMusic(false);
         }
 
         Coroutine deathCo;
@@ -206,7 +225,100 @@ namespace Rafidain
 
         IEnumerator DeathFade(bool show)
         {
-            yield return Fade(deathGroup, show ? 1f : 0f, show ? 1.2f : 0.5f);
+            if (!show) { yield return Fade(deathGroup, 0f, 0.5f); yield break; }
+            deathTextRt.localScale = Vector3.one * 0.94f;
+            float t = 0f;
+            while (t < 3.2f)
+            {
+                t += Time.unscaledDeltaTime;
+                deathGroup.alpha = Mathf.Clamp01(t / 1.4f);
+                deathTextRt.localScale = Vector3.one * Mathf.Lerp(0.94f, 1.08f, t / 3.2f);
+                yield return null;
+            }
+        }
+
+        /// <summary>Fade the whole screen to black (to = 1) or back (to = 0).</summary>
+        public Coroutine FadeBlack(float to, float seconds)
+        {
+            return StartCoroutine(Fade(blackGroup, to, seconds));
+        }
+
+        /// <summary>Souls-style area name when a governorate loads, and Dijla's whisper on the first visit.</summary>
+        IEnumerator Arrival()
+        {
+            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            int index = Regions.IndexOf(scene);
+            if (index < 0) yield break;
+            // let the opening story finish first (only Zakho has one)
+            while (!SaveSystem.Data.introSeen && FindAnyObjectByType<IntroSequence>() != null) yield return null;
+            yield return new WaitForSeconds(1.2f);
+            ShowBossTitle(ArabicText.Fix(Regions.Names[index]),
+                (index + 1) + " / " + Regions.Count + "   " + ArabicText.Fix("على الطريق الى بغداد"));
+
+            var visited = SaveSystem.Data.visitedRegions;
+            if (visited == null || visited.Contains(scene)) yield break;
+            visited.Add(scene);
+            yield return new WaitForSeconds(3.6f);
+            ShowDialog(ArabicText.Fix("دجلة"), ArabicText.Fix(Regions.Whispers[index]), 6f);
+        }
+
+        Coroutine titleCo;
+
+        /// <summary>Big name card when a guardian is met for the first time.</summary>
+        public void ShowBossTitle(string name, string epithet)
+        {
+            if (titleCo != null) StopCoroutine(titleCo);
+            titleCo = StartCoroutine(BossTitleRoutine(name, epithet));
+        }
+
+        IEnumerator BossTitleRoutine(string name, string epithet)
+        {
+            bossTitle.text = name;
+            bossEpithet.text = epithet;
+            float t = 0f;
+            while (t < 2.6f)
+            {
+                t += Time.unscaledDeltaTime;
+                bossTitleGroup.alpha = Mathf.Clamp01(t / 0.5f);
+                bossTitleRt.localScale = Vector3.one * Mathf.Lerp(0.96f, 1.03f, t / 2.6f);
+                yield return null;
+            }
+            yield return Fade(bossTitleGroup, 0f, 0.8f);
+        }
+
+        Coroutine victoryCo;
+
+        /// <summary>Big golden "a great enemy has fallen" banner.</summary>
+        public void ShowVictory(string subtitle)
+        {
+            if (victoryCo != null) StopCoroutine(victoryCo);
+            victoryCo = StartCoroutine(VictoryRoutine(subtitle));
+        }
+
+        IEnumerator VictoryRoutine(string subtitle)
+        {
+            victorySub.text = subtitle ?? "";
+            victoryTextRt.localScale = Vector3.one * 1.12f;
+            float t = 0f;
+            while (t < 1.2f)
+            {
+                t += Time.unscaledDeltaTime;
+                victoryGroup.alpha = Mathf.Clamp01(t / 0.6f);
+                victoryTextRt.localScale = Vector3.one * Mathf.Lerp(1.12f, 1f, Mathf.SmoothStep(0f, 1f, t / 1.2f));
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Fade(victoryGroup, 0f, 1.2f);
+        }
+
+        void MakeBand(RectTransform parent, Color c)
+        {
+            var band = Rect(parent, "Band", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            band.anchorMin = new Vector2(0f, 0.5f); band.anchorMax = new Vector2(1f, 0.5f);
+            band.sizeDelta = new Vector2(0f, 260f);
+            var img = band.gameObject.AddComponent<Image>();
+            img.color = c;
+            img.raycastTarget = false;
         }
 
         static IEnumerator Fade(CanvasGroup g, float to, float time)
@@ -284,23 +396,69 @@ namespace Rafidain
             messageGroup.alpha = 0f;
             messageGroup.blocksRaycasts = false;
 
-            // Death screen
+            // Death screen: a dark band across the middle, blood-red title that slowly grows (souls style)
             var deathRt = Rect(root, "Death", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             deathRt.anchorMin = Vector2.zero; deathRt.anchorMax = Vector2.one; deathRt.sizeDelta = Vector2.zero;
-            var deathBg = deathRt.gameObject.AddComponent<Image>();
-            deathBg.color = new Color(0, 0, 0, 0.55f);
-            deathBg.raycastTarget = false;
+            var deathVeil = deathRt.gameObject.AddComponent<Image>();
+            deathVeil.color = new Color(0.05f, 0f, 0f, 0.35f);
+            deathVeil.raycastTarget = false;
             deathGroup = deathRt.gameObject.AddComponent<CanvasGroup>();
             deathGroup.alpha = 0f;
             deathGroup.blocksRaycasts = false;
-            deathText = Label(deathRt, "DeathText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 200), 96, TextAnchor.MiddleCenter, new Color(0.7f, 0.08f, 0.05f));
+            MakeBand(deathRt, new Color(0f, 0f, 0f, 0.82f));
+            deathText = Label(deathRt, "DeathText", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 200), 110, TextAnchor.MiddleCenter, new Color(0.62f, 0.05f, 0.04f));
             deathText.text = ArabicText.Fix("هلكت");
+            deathText.fontStyle = FontStyle.Bold;
+            deathTextRt = deathText.rectTransform;
+
+            // Victory screen: golden title over a band
+            var vicRt = Rect(root, "Victory", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            vicRt.anchorMin = Vector2.zero; vicRt.anchorMax = Vector2.one; vicRt.sizeDelta = Vector2.zero;
+            victoryGroup = vicRt.gameObject.AddComponent<CanvasGroup>();
+            victoryGroup.alpha = 0f;
+            victoryGroup.blocksRaycasts = false;
+            MakeBand(vicRt, new Color(0.02f, 0.015f, 0f, 0.78f));
+            victoryText = Label(vicRt, "VictoryText", new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(1600, 170), 92, TextAnchor.MiddleCenter, new Color(0.98f, 0.8f, 0.42f));
+            victoryText.text = ArabicText.Fix("سقط عدو عظيم");
+            victoryText.fontStyle = FontStyle.Bold;
+            victoryTextRt = victoryText.rectTransform;
+            victorySub = Label(vicRt, "VictorySub", new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1600, 60), 30, TextAnchor.MiddleCenter, new Color(0.9f, 0.82f, 0.68f));
+
+            // Boss title card: name in large letters, epithet beneath, thin gold lines
+            var btRt = Rect(root, "BossTitle", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            btRt.anchorMin = Vector2.zero; btRt.anchorMax = Vector2.one; btRt.sizeDelta = Vector2.zero;
+            bossTitleGroup = btRt.gameObject.AddComponent<CanvasGroup>();
+            bossTitleGroup.alpha = 0f;
+            bossTitleGroup.blocksRaycasts = false;
+            MakeBand(btRt, new Color(0f, 0f, 0f, 0.55f));
+            bossEpithet = Label(btRt, "Epithet", new Vector2(0.5f, 0.5f), new Vector2(0, 75), new Vector2(1600, 60), 30, TextAnchor.MiddleCenter, new Color(0.85f, 0.75f, 0.6f));
+            bossTitle = Label(btRt, "Name", new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(1600, 150), 96, TextAnchor.MiddleCenter, new Color(0.96f, 0.9f, 0.8f));
+            bossTitle.fontStyle = FontStyle.Bold;
+            bossTitleRt = bossTitle.rectTransform;
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var line = Rect(btRt, "Line", new Vector2(0.5f, 0.5f), new Vector2(0, i < 0 ? -90 : 110), new Vector2(700, 2));
+                var li = line.gameObject.AddComponent<Image>();
+                li.color = new Color(0.9f, 0.7f, 0.35f, 0.8f);
+                li.raycastTarget = false;
+            }
+
+            // full-screen black for respawn / scene transitions (above everything else)
+            var blackRt = Rect(root, "Black", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            blackRt.anchorMin = Vector2.zero; blackRt.anchorMax = Vector2.one; blackRt.sizeDelta = Vector2.zero;
+            var blackImg = blackRt.gameObject.AddComponent<Image>();
+            blackImg.color = Color.black;
+            blackImg.raycastTarget = false;
+            blackGroup = blackRt.gameObject.AddComponent<CanvasGroup>();
+            blackGroup.alpha = 0f;
+            blackGroup.blocksRaycasts = false;
 
             // lock-on marker
             lockMarker = Rect(root, "LockOn", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 16));
             var lockImg = lockMarker.gameObject.AddComponent<Image>();
             lockImg.color = new Color(1f, 0.85f, 0.55f, 0.95f);
             lockImg.raycastTarget = false;
+            blackGroup.transform.SetAsLastSibling();   // the fade covers every HUD element
             lockMarker.localRotation = Quaternion.Euler(0f, 0f, 45f);
             lockMarker.gameObject.SetActive(false);
         }

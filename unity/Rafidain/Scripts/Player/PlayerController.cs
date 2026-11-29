@@ -30,6 +30,8 @@ namespace Rafidain
         public bool IsSprinting { get; private set; }
         public bool IsHealing { get; private set; }
         public bool IsBlocking { get; private set; }
+        /// <summary>Time the shield was last raised (for the parry window).</summary>
+        public float BlockStartTime { get; private set; } = -10f;
         public float blockMoveMultiplier = 0.5f;
         public bool IsStaggered => staggerTimer > 0f;
         public float CurrentSpeed { get; private set; }
@@ -119,6 +121,8 @@ namespace Rafidain
                 planarVelocity = Vector3.zero;
                 CurrentSpeed = 0f;
                 OnDodge?.Invoke();
+                if (AudioManager.Instance != null) AudioManager.At(AudioManager.Instance.roll, transform.position, 0.8f);
+                HitFX.Dust(transform.position + Vector3.down * 0.9f, 10);
                 return;
             }
 
@@ -143,7 +147,13 @@ namespace Rafidain
 
             // --- Normal movement ---
             bool attacking = combat != null && combat.IsAttacking;
+            bool wasBlocking = IsBlocking;
             IsBlocking = input.BlockHeld && !attacking && !IsHealing && stats.Stamina > 0.5f;
+            if (IsBlocking && !wasBlocking)
+            {
+                BlockStartTime = Time.time;
+                stats.DrainStamina(6f);   // raising the shield costs a little, so parry spam isn't free
+            }
             IsSprinting = input.SprintHeld && !IsBlocking && moveDir.sqrMagnitude > 0.01f && !attacking && !IsHealing && stats.Stamina > 0.5f;
             if (IsSprinting) stats.DrainStamina(sprintStaminaPerSecond * dt);
 
@@ -195,6 +205,13 @@ namespace Rafidain
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             cc.enabled = false;
+            // never land under the ground (old saves, moved flames): stand on the terrain
+            var terrain = Terrain.activeTerrain;
+            if (terrain != null)
+            {
+                float ground = terrain.SampleHeight(position) + terrain.transform.position.y;
+                if (position.y < ground + 1.0f) position.y = ground + 1.05f;
+            }
             transform.SetPositionAndRotation(position, rotation);
             cc.enabled = true;
             verticalVelocity = 0f;

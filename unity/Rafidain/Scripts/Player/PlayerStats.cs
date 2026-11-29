@@ -33,15 +33,39 @@ namespace Rafidain
         [Range(0f, 1f)] public float blockDamageTaken = 0.1f;
         public float blockStaminaPerDamage = 1.1f;
         public float blockAngle = 70f;
+        [Tooltip("Raise the shield this close to a melee hit to parry it: no damage, the attacker staggers.")]
+        public float parryWindow = 0.18f;
+        public event Action OnParry;
 
         float lastStaminaUse = -10f;
         PlayerController controller;
 
+        public float DamageMultiplier { get; private set; } = 1f;
+
+        const float BaseHealth = 100f, BaseStamina = 100f;
+
         void Awake()
         {
             controller = GetComponent<PlayerController>();
+            ApplyLevels();
             RestoreAll();
         }
+
+        /// <summary>Recalculate max health/stamina/damage from the levels bought at the flames.</summary>
+        public void ApplyLevels()
+        {
+            var d = SaveSystem.Data;
+            maxHealth = BaseHealth + d.vigor * 8f;
+            maxStamina = BaseStamina + d.endurance * 5f;
+            DamageMultiplier = 1f + d.strength * 0.045f;
+            maxFlasks = 4 + (d.sacredOils != null ? d.sacredOils.Count : 0);
+            // merchant upgrades
+            flaskHealPercent = 0.45f * (1f + 0.12f * d.flaskPotency);
+            DamageMultiplier *= 1f + 0.06f * d.sharpness;
+            blockStaminaPerDamage = 1.1f * (1f - 0.08f * d.guard);
+        }
+
+        public static int LevelCost(int level) => Mathf.RoundToInt(260f * Mathf.Pow(1.13f, level - 1));
 
         void Update()
         {
@@ -78,12 +102,29 @@ namespace Rafidain
                 toSource.y = 0f;
                 if (Vector3.Angle(transform.forward, toSource) <= blockAngle)
                 {
+                    // parry: shield raised at the very last moment against a melee attack
+                    var attacker = Time.time - controller.BlockStartTime <= parryWindow ? EnemyAI.AttackerAt(sourcePosition) : null;
+                    if (attacker != null)
+                    {
+                        attacker.Parried();
+                        OnParry?.Invoke();
+                        Haptics.Pulse();
+                        if (AudioManager.Instance != null) AudioManager.At(AudioManager.Instance.parry != null ? AudioManager.Instance.parry : AudioManager.Instance.block, transform.position, 1f, 0.1f);
+                        HitFX.Hit(transform.position + transform.forward * 0.6f + Vector3.up * 0.4f, true, new Color(1f, 0.95f, 0.7f));
+                        HitFX.Ring(transform.position + Vector3.up * 0.1f, 1.6f, new Color(1f, 0.9f, 0.6f));
+                        if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.Shake(0.15f);
+                        if (HUD.Instance != null) HUD.Instance.ShowMessage(ArabicText.Fix("صد متقن"), 0.9f);
+                        return false;
+                    }
+
                     float cost = amount * blockStaminaPerDamage;
                     if (Stamina >= cost)
                     {
                         DrainStamina(cost);
                         amount *= blockDamageTaken;
                         OnBlocked?.Invoke();
+                        if (AudioManager.Instance != null) AudioManager.At(AudioManager.Instance.block, transform.position, 1f);
+                        HitFX.Hit(transform.position + transform.forward * 0.5f + Vector3.up * 0.3f, false, new Color(1f, 0.85f, 0.45f));
                         if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.Shake(0.08f);
                         controller.ApplyHitStagger(sourcePosition, 0.12f, 1.5f);
                         Health -= amount;
@@ -94,6 +135,7 @@ namespace Rafidain
                     DrainStamina(Stamina);
                     amount *= 0.5f;
                     OnGuardBroken?.Invoke();
+                    Haptics.Pulse();
                     if (HUD.Instance != null) HUD.Instance.ShowMessage(ArabicText.Fix("انكسر صدك"), 1.2f);
                     Health -= amount;
                     OnDamaged?.Invoke();
@@ -105,6 +147,9 @@ namespace Rafidain
 
             Health -= amount;
             OnDamaged?.Invoke();
+            Haptics.Pulse();
+            if (AudioManager.Instance != null) AudioManager.At(AudioManager.Instance.hit, transform.position, 0.9f);
+            HitFX.Hit(transform.position + Vector3.up * 0.3f, amount >= 30f, new Color(0.7f, 0.12f, 0.08f));
             if (ThirdPersonCamera.Instance != null) ThirdPersonCamera.Instance.Shake(0.15f);
             if (controller != null) controller.ApplyHitStagger(sourcePosition);
 

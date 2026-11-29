@@ -82,6 +82,7 @@ namespace Rafidain
         {
             respawning = true;
             SaveSystem.Data.deaths++;
+            if (AudioManager.Instance != null) AudioManager.Instance.Ui(AudioManager.Instance.death, 0.9f);
             if (HUD.Instance != null) { HUD.Instance.ShowDeath(true); HUD.Instance.HideBoss(); }
 
             // Old lost embers vanish forever; current embers drop here
@@ -90,12 +91,18 @@ namespace Rafidain
             player.Embers = 0;
             SaveNow();
 
-            yield return new WaitForSeconds(respawnDelay);
+            yield return new WaitForSeconds(Mathf.Max(0.5f, respawnDelay - 1f));
+            if (HUD.Instance != null) yield return HUD.Instance.FadeBlack(1f, 1f);
 
             ResetAllEnemies();
             if (CurrentBonfire != null) TeleportToBonfire(CurrentBonfire);
             player.RestoreAll();
-            if (HUD.Instance != null) HUD.Instance.ShowDeath(false);
+            if (HUD.Instance != null)
+            {
+                HUD.Instance.ShowDeath(false);
+                yield return new WaitForSeconds(0.4f);
+                HUD.Instance.FadeBlack(0f, 1.4f);
+            }
             respawning = false;
         }
 
@@ -137,9 +144,10 @@ namespace Rafidain
             }
             else data.lostEmbersAmount = 0;
             SaveSystem.Save();
+            ProfileSync.Push();
         }
 
-        void OnApplicationPause(bool paused) { if (paused) SaveNow(); }
+        void OnApplicationPause(bool paused) { if (paused) { SaveNow(); ProfileSync.Push(force: true); } }
         void OnApplicationQuit() => SaveNow();
     }
 }
