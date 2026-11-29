@@ -97,6 +97,12 @@ namespace Rafidain.EditorTools
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
             if (any) go.transform.position += Vector3.up * (position.y - sink * b.size.y - b.min.y);
+            // Furat must not walk through rocks and trunks: give them real collision
+            if (kind == "Rocks" || kind == "Trees" || kind == "Palms")
+                foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+                    if (mf.sharedMesh != null && mf.GetComponent<Collider>() == null)
+                        mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+
             var mat = MaterialFor(src);
             if (mat != null)
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
@@ -191,6 +197,9 @@ namespace Rafidain.EditorTools
                 mat = new Material(sh);
                 mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedo));
                 mat.SetFloat("_Smoothness", 0.08f);   // dry stone and bark barely shine
+                // scanned rocks and cliffs are often open shells at the back: draw both sides so no holes show
+                mat.SetFloat("_Cull", 0f);
+                mat.doubleSidedGI = true;
                 if (normal != null)
                 {
                     var imp = AssetImporter.GetAtPath(normal) as TextureImporter;
