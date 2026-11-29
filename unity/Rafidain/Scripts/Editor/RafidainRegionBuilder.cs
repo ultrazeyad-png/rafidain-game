@@ -1527,9 +1527,18 @@ namespace Rafidain.EditorTools
                         if (td.GetSteepness(u, v) < 34f) continue;
                         float h = td.GetInterpolatedHeight(u, v);
                         if (h < WaterLevel + 1f) break;
-                        float scale = Random.Range(3.5f, 8f);
-                        var go = RealAssets.Place("Rocks", cliffs, new Vector3(x + side * 2f, h - scale * 0.4f, z + Random.Range(-2.5f, 2.5f)), Random.Range(0f, 360f), scale);
-                        if (go != null) { go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f)); placedCliff++; }
+                        // a row at the foot of the wall, then bigger stones stepping up the face
+                        for (int tier = 0; tier < 3; tier++)
+                        {
+                            float tx = x + side * tier * 11f;
+                            if (tx < 5f || tx > Size - 5f) break;
+                            float tu = tx / Size;
+                            if (tier > 0 && td.GetSteepness(tu, v) < 28f) break;
+                            float th = td.GetInterpolatedHeight(tu, v);
+                            float scale = Random.Range(3.5f, 8f) * (1f + tier * 0.45f);
+                            var go = RealAssets.Place("Rocks", cliffs, new Vector3(tx + side * 2f, th - scale * 0.4f, z + Random.Range(-2.5f, 2.5f)), Random.Range(0f, 360f), scale);
+                            if (go != null) { go.transform.rotation = Quaternion.Euler(Random.Range(-15f, 15f), Random.Range(0f, 360f), Random.Range(-15f, 15f)); placedCliff++; }
+                        }
                         break;
                     }
                 }
