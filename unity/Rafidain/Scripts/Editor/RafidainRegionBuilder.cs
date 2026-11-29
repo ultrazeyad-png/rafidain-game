@@ -822,9 +822,9 @@ namespace Rafidain.EditorTools
             if (normal != null) { mat.SetTexture("_BumpMap", normal); mat.EnableKeyword("_NORMALMAP"); mat.SetFloat("_BumpScale", 1.2f); }
             EditorUtility.SetDirty(mat);
 
-            const float Cell = 2f;
+            const float Cell = 1f;          // small cells: the edge along the road reads as a natural line, not steps
             const float Tile = 8f;           // metres per texture repeat on the wall (bigger = fewer visible repeats)
-            const float MinSteep = 18f;
+            const float MinSteep = 22f;
             int n = Mathf.FloorToInt(Size / Cell);
             var verts = new System.Collections.Generic.List<Vector3>();
             var uvs = new System.Collections.Generic.List<Vector2>();

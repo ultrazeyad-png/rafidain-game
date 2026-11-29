@@ -132,11 +132,6 @@ namespace Rafidain.EditorTools
             string path = AssetDatabase.GetAssetPath(model);
             if (string.IsNullOrEmpty(path)) return null;
             if (matCache.TryGetValue(path, out var cached)) return cached;
-            // the model already brings a proper textured material (most Megascans FBX do): keep it as it is
-            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-                foreach (var m in r.sharedMaterials)
-                    if (m != null && (m.mainTexture != null || (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null)))
-                    { matCache[path] = null; return null; }
             string dir = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
             var texs = AssetDatabase.FindAssets("t:Texture2D", new[] { dir })
                 .Select(g => AssetDatabase.GUIDToAssetPath(g)).ToArray();
@@ -174,6 +169,8 @@ namespace Rafidain.EditorTools
                 }
                 AssetDatabase.CreateAsset(mat, matPath);
             }
+            mat.SetFloat("_Smoothness", 0.08f);
+            EditorUtility.SetDirty(mat);
             matCache[path] = mat;
             return mat;
         }
