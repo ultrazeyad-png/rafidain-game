@@ -44,7 +44,7 @@ namespace Rafidain.EditorTools
             EditorUtility.DisplayDialog("Rafidain - real assets", string.Join("\n", lines), "OK");
         }
 
-        public static void ClearCache() => prefabCache.Clear();
+        public static void ClearCache() { prefabCache.Clear(); matCache.Clear(); }
 
         static string[] Guids(string folder, string filter)
         {
@@ -75,7 +75,68 @@ namespace Rafidain.EditorTools
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             go.transform.localScale = src.transform.localScale * scale;
             go.isStatic = true;
+            var mat = MaterialFor(src);
+            if (mat != null)
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                    r.sharedMaterials = mats;
+                }
             return go;
+        }
+
+        static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Megascans / Poly Haven models come with their textures beside them (BaseColor, Normal, Roughness...).
+        /// Unity often imports them grey, so we build a URP material from those textures once and reuse it.
+        /// Returns null when the model already has proper materials or no textures are found.
+        /// </summary>
+        static Material MaterialFor(GameObject model)
+        {
+            string path = AssetDatabase.GetAssetPath(model);
+            if (string.IsNullOrEmpty(path)) return null;
+            if (matCache.TryGetValue(path, out var cached)) return cached;
+            string dir = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            var texs = AssetDatabase.FindAssets("t:Texture2D", new[] { dir })
+                .Select(g => AssetDatabase.GUIDToAssetPath(g)).ToArray();
+            string Find(params string[] keys) => texs.FirstOrDefault(t =>
+            {
+                string n = System.IO.Path.GetFileNameWithoutExtension(t).ToLowerInvariant();
+                return keys.Any(k => n.Contains(k));
+            });
+            string albedo = Find("basecolor", "albedo", "diffuse", "_color", "_col");
+            if (albedo == null) { matCache[path] = null; return null; }
+            string normal = Find("normal", "_nrm", "_nor");
+            string matPath = dir + "/" + System.IO.Path.GetFileNameWithoutExtension(path) + "_URP.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/Lit");
+                if (sh == null) { matCache[path] = null; return null; }
+                mat = new Material(sh);
+                mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedo));
+                mat.SetFloat("_Smoothness", 0.2f);
+                if (normal != null)
+                {
+                    var imp = AssetImporter.GetAtPath(normal) as TextureImporter;
+                    if (imp != null && imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; imp.SaveAndReimport(); }
+                    mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normal));
+                    mat.EnableKeyword("_NORMALMAP");
+                }
+                // leaves and grass cards need cut-out transparency
+                if (path.ToLowerInvariant().Contains("plant") || dir.Contains("/Nature/Bushes") || dir.Contains("/Nature/Trees") || dir.Contains("/Nature/Palms"))
+                {
+                    mat.SetFloat("_AlphaClip", 1f);
+                    mat.SetFloat("_Cutoff", 0.4f);
+                    mat.EnableKeyword("_ALPHATEST_ON");
+                    mat.SetFloat("_Cull", 0f);
+                }
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            matCache[path] = mat;
+            return mat;
         }
 
         public static Texture2D[] Textures(string kind)
