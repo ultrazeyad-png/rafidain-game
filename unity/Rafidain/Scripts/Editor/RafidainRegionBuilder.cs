@@ -1361,6 +1361,83 @@ namespace Rafidain.EditorTools
         // Old town, bridge, arena
         // =====================================================================
 
+        /// <summary>
+        /// Wall materials from real photographed surfaces in ImportedTextures/Wall (one material per sub-folder or picture set).
+        /// Textures repeat every 3 m on the houses thanks to MetreBox UVs.
+        /// </summary>
+        static Material[] RealWallMaterials()
+        {
+            string root = $"{ImportRoot}/Wall";
+            if (!AssetDatabase.IsValidFolder(root)) return new Material[0];
+            var folders = AssetDatabase.GetSubFolders(root).ToList();
+            folders.Add(root);
+            var list = new System.Collections.Generic.List<Material>();
+            foreach (var f in folders)
+            {
+                Texture2D diffuse = null, normal = null;
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { f }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (f == root && Path.GetDirectoryName(path).Replace('\\', '/') != root) continue;   // sub-folder sets handled on their own
+                    string n = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                    if (n.Contains("normal") || n.Contains("_nor"))
+                    {
+                        var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+                        if (imp != null && imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; imp.SaveAndReimport(); }
+                        normal = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                    }
+                    else if (n.Contains("basecolor") || n.Contains("albedo") || n.Contains("diff") || n.Contains("color") || n.Contains("_col"))
+                        diffuse = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                }
+                if (diffuse == null) continue;
+                string matPath = $"{Gen}/Wall_{list.Count}.mat";
+                AssetDatabase.DeleteAsset(matPath);
+                var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                m.SetTexture("_BaseMap", diffuse);
+                m.SetFloat("_Smoothness", 0.05f);
+                if (normal != null) { m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); }
+                AssetDatabase.CreateAsset(m, matPath);
+                list.Add(m);
+            }
+            return list.ToArray();
+        }
+
+        static readonly System.Collections.Generic.Dictionary<Vector3Int, Mesh> boxCache = new System.Collections.Generic.Dictionary<Vector3Int, Mesh>();
+
+        /// <summary>A box whose UVs are in metres / 3 (so a wall texture keeps its real size on every house).</summary>
+        static Mesh MetreBox(Vector3 size)
+        {
+            var key = new Vector3Int(Mathf.RoundToInt(size.x * 2f), Mathf.RoundToInt(size.y * 2f), Mathf.RoundToInt(size.z * 2f));
+            if (boxCache.TryGetValue(key, out var cached) && cached != null) return cached;
+            Vector3 h = new Vector3(key.x, key.y, key.z) * 0.25f;   // half size
+            const float T = 3f;
+            var v = new System.Collections.Generic.List<Vector3>();
+            var uv = new System.Collections.Generic.List<Vector2>();
+            var tri = new System.Collections.Generic.List<int>();
+            void Face(Vector3 o, Vector3 ax, Vector3 ay, float lx, float ly)
+            {
+                int b = v.Count;
+                v.Add(o - ax - ay); v.Add(o + ax - ay); v.Add(o + ax + ay); v.Add(o - ax + ay);
+                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(lx / T, 0)); uv.Add(new Vector2(lx / T, ly / T)); uv.Add(new Vector2(0, ly / T));
+                tri.Add(b); tri.Add(b + 1); tri.Add(b + 2); tri.Add(b); tri.Add(b + 2); tri.Add(b + 3);
+            }
+            Face(new Vector3(0, 0, -h.z), new Vector3(-h.x, 0, 0), new Vector3(0, h.y, 0), h.x * 2, h.y * 2);   // front (-z)
+            Face(new Vector3(0, 0, h.z), new Vector3(h.x, 0, 0), new Vector3(0, h.y, 0), h.x * 2, h.y * 2);     // back
+            Face(new Vector3(-h.x, 0, 0), new Vector3(0, 0, h.z), new Vector3(0, h.y, 0), h.z * 2, h.y * 2);    // left
+            Face(new Vector3(h.x, 0, 0), new Vector3(0, 0, -h.z), new Vector3(0, h.y, 0), h.z * 2, h.y * 2);    // right
+            Face(new Vector3(0, h.y, 0), new Vector3(h.x, 0, 0), new Vector3(0, 0, -h.z), h.x * 2, h.z * 2);    // top
+            var mesh = new Mesh { name = $"House_{key.x}_{key.y}_{key.z}" };
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            string path = $"{Gen}/Meshes/{mesh.name}.asset";
+            RafidainSceneBuilder.EnsureFolder($"{Gen}/Meshes");
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null) { boxCache[key] = existing; return existing; }
+            AssetDatabase.CreateAsset(mesh, path);
+            boxCache[key] = mesh;
+            return mesh;
+        }
+
         static void BuildTown(Transform world, TerrainData td, Material mudA, Material mudB, Material lime, Material roof, Material stone,
             Material wood, Material tile, Material glow, Material windowMat)
         {
@@ -1370,6 +1447,8 @@ namespace Rafidain.EditorTools
             int cells = Mathf.CeilToInt(TownRadius * 2f / BlockSize);
             float inner = BlockSize - StreetWidth;
             Material[] walls = { mudA, mudB, lime };
+            // real plaster / mud-brick / stone wall pictures (ImportedTextures/Wall) for the houses, tiled in metres
+            var realWalls = RealWallMaterials();
 
             Vector2 plaza = Vector2.zero;
             float bestPlaza = float.MaxValue;
@@ -1414,8 +1493,19 @@ namespace Rafidain.EditorTools
                             // a real house model (Nature/Houses) takes the lot when there is one
                             if (RealAssets.Place("Houses", town, new Vector3(lc.x, TownHeight, lc.y), Random.Range(0, 4) * 90f, Mathf.Max(w, d)) != null) continue;
 
-                            var house = RafidainSceneBuilder.Prim(PrimitiveType.Cube, "House", town,
-                                new Vector3(lc.x, TownHeight + hgt * 0.5f - 0.3f, lc.y), new Vector3(w, hgt, d), mat);
+                            GameObject house;
+                            if (realWalls.Length > 0)
+                            {
+                                house = new GameObject("House");
+                                house.transform.SetParent(town);
+                                house.transform.position = new Vector3(lc.x, TownHeight + hgt * 0.5f - 0.3f, lc.y);
+                                house.AddComponent<MeshFilter>().sharedMesh = MetreBox(new Vector3(w, hgt, d));
+                                house.AddComponent<MeshRenderer>().sharedMaterial = realWalls[Random.Range(0, realWalls.Length)];
+                                house.AddComponent<BoxCollider>().size = new Vector3(w, hgt, d);
+                            }
+                            else
+                                house = RafidainSceneBuilder.Prim(PrimitiveType.Cube, "House", town,
+                                    new Vector3(lc.x, TownHeight + hgt * 0.5f - 0.3f, lc.y), new Vector3(w, hgt, d), mat);
                             house.isStatic = true;
                             // flat roof with parapet (traditional Iraqi/Kurdish houses)
                             var parapet = RafidainSceneBuilder.Prim(PrimitiveType.Cube, "Parapet", town,
