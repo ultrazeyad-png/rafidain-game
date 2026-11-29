@@ -205,6 +205,13 @@ namespace Rafidain
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             cc.enabled = false;
+            // never land under the ground (old saves, moved flames): stand on the terrain
+            var terrain = Terrain.activeTerrain;
+            if (terrain != null)
+            {
+                float ground = terrain.SampleHeight(position) + terrain.transform.position.y;
+                if (position.y < ground + 1.0f) position.y = ground + 1.05f;
+            }
             transform.SetPositionAndRotation(position, rotation);
             cc.enabled = true;
             verticalVelocity = 0f;

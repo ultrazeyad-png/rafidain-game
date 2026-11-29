@@ -2172,10 +2172,15 @@ namespace Rafidain.EditorTools
 
             // Flames
             if (!R.river) BridgeZ = 600f;
-            var gate = RafidainSceneBuilder.MakeBonfire(R.id + "_gate", R.flameNames[0], OnRoad(td, 68f, 6f, 0f), ember, stone);
-            RafidainSceneBuilder.MakeBonfire(R.id + "_oldtown", R.flameNames[1], Ground(td, PlazaCenter.x - 6f, PlazaCenter.y - 6f, 0f), ember, stone);
-            RafidainSceneBuilder.MakeBonfire(R.id + "_water", R.flameNames[2], OnRoad(td, BridgeZ - 52f, 6f, 0f), ember, stone);
-            RafidainSceneBuilder.MakeBonfire(R.id + "_ascent", R.flameNames[3], OnRoad(td, 835f, 6f, 0f), ember, stone);
+            // flames stand at the road edge (4 m), and Furat always wakes on the road itself, never inside a slope
+            var gate = RafidainSceneBuilder.MakeBonfire(R.id + "_gate", R.flameNames[0], OnRoad(td, 68f, 4f, 0f), ember, stone);
+            SpawnOnRoad(gate, td, 68f);
+            var town = RafidainSceneBuilder.MakeBonfire(R.id + "_oldtown", R.flameNames[1], Ground(td, PlazaCenter.x - 6f, PlazaCenter.y - 6f, 0f), ember, stone);
+            SpawnAt(town, Ground(td, PlazaCenter.x - 3f, PlazaCenter.y - 3f, 1.1f));
+            var waterFlame = RafidainSceneBuilder.MakeBonfire(R.id + "_water", R.flameNames[2], OnRoad(td, BridgeZ - 52f, 4f, 0f), ember, stone);
+            SpawnOnRoad(waterFlame, td, BridgeZ - 52f);
+            var ascent = RafidainSceneBuilder.MakeBonfire(R.id + "_ascent", R.flameNames[3], OnRoad(td, 835f, 4f, 0f), ember, stone);
+            SpawnOnRoad(ascent, td, 835f);
             gm.defaultBonfire = gate;
 
             // Enemies
@@ -3192,6 +3197,19 @@ namespace Rafidain.EditorTools
             ai.staggerTime = 1.1f;
             ai.emberReward = 35;
             return ai;
+        }
+
+        static void SpawnOnRoad(Bonfire b, TerrainData td, float z) => SpawnAt(b, OnRoad(td, z, 0f, 1.1f));
+
+        static void SpawnAt(Bonfire b, Vector3 p)
+        {
+            if (b == null) return;
+            var sp = new GameObject("Spawn").transform;
+            sp.SetParent(b.transform, true);
+            sp.position = p;
+            Vector3 face = b.transform.position - p; face.y = 0f;
+            sp.rotation = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
+            b.spawnPoint = sp;
         }
 
         static void PlaceTutorialTablets(TerrainData td)

@@ -16,7 +16,7 @@ namespace Rafidain
         float noiseSeed;
 
         public Vector3 SpawnPosition => spawnPoint != null ? spawnPoint.position : transform.position + transform.forward * 1.5f + Vector3.up * 1f;
-        public Quaternion SpawnRotation => Quaternion.LookRotation(-transform.forward);
+        public Quaternion SpawnRotation => spawnPoint != null ? spawnPoint.rotation : Quaternion.LookRotation(-transform.forward);
         public bool IsDiscovered => SaveSystem.Data.discoveredBonfires.Contains(bonfireId);
 
         void Start()
