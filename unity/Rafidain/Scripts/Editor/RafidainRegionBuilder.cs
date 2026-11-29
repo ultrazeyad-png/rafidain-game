@@ -701,6 +701,7 @@ namespace Rafidain.EditorTools
 
                 EditorUtility.DisplayProgressBar("Rafidain", "Placing Furat, enemies and flames…", 0.9f);
                 PlaceGameplay(terrainData, sun, furatMat, hollowMat, guardianMat, steel, ember, stone);
+                ClearRealRocks(world);
 
                 RafidainSceneBuilder.CreatePostVolume();
                 CreateMoodVolume();
@@ -1503,6 +1504,48 @@ namespace Rafidain.EditorTools
         // =====================================================================
         // Nature
         // =====================================================================
+
+        /// <summary>
+        /// Real rock models are big and placed before the flames, people and enemies exist:
+        /// remove any that block the road or sit on top of a flame, a spawn point or anything you interact with.
+        /// </summary>
+        static void ClearRealRocks(Transform world)
+        {
+            var keep = new System.Collections.Generic.List<Vector3>();
+            foreach (var b in Object.FindObjectsByType<Bonfire>(FindObjectsInactive.Include)) { keep.Add(b.transform.position); keep.Add(b.SpawnPosition); }
+            foreach (var m in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include))
+                if (m is PlayerStats || m is EnemyAI || m is RiddleNPC || m is Merchant || m is GroundMessage || m is WeaponPickup
+                    || m is SacredOil || m is MapPiece || m is RegionGate || m is UnderworldDoor)
+                    keep.Add(m.transform.position);
+
+            int removed = 0;
+            var rocks = new System.Collections.Generic.List<Transform>();
+            foreach (var t in world.GetComponentsInChildren<Transform>(true))
+                if (t.parent != null && (t.parent.name == "Cliff Rocks" || t.parent.name == "Rocks") && PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject))
+                    rocks.Add(t);
+            foreach (var t in rocks)
+            {
+                bool any = false;
+                Bounds bb = default;
+                foreach (var r in t.GetComponentsInChildren<Renderer>(true)) { if (!any) { bb = r.bounds; any = true; } else bb.Encapsulate(r.bounds); }
+                if (!any) continue;
+                bool block = false;
+                foreach (var p in keep)
+                {
+                    var probe = new Bounds(p, new Vector3(7f, 6f, 7f));
+                    if (bb.Intersects(probe)) { block = true; break; }
+                }
+                // keep the road open: test the road centre line across the rock's length
+                if (!block)
+                    for (float z = bb.min.z; z <= bb.max.z && !block; z += 1.5f)
+                    {
+                        float rx = RoadX(z);
+                        if (z > 15f && z < Size - 20f && bb.min.x < rx + 4.5f && bb.max.x > rx - 4.5f) block = true;
+                    }
+                if (block) { Object.DestroyImmediate(t.gameObject); removed++; }
+            }
+            if (removed > 0) Debug.Log($"[Rafidain] {R.name}: removed {removed} real rocks that blocked the road or a flame");
+        }
 
         /// <summary>
         /// With real rock models available, line the steep valley walls beside the road with big scanned rocks,
