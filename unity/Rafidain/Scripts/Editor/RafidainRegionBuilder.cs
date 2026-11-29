@@ -2289,6 +2289,9 @@ namespace Rafidain.EditorTools
             sys.AddComponent<PauseMenu>();
             sys.AddComponent<LevelUpUI>();
             RafidainSceneBuilder.AddAudioManager(sys);
+            // a governorate can have its own music: Sounds/music_<id> (e.g. music_mosul)
+            var ownMusic = RealAssets.Clips("music_" + R.id);
+            if (ownMusic.Length > 0) sys.GetComponent<AudioManager>().exploreMusic = ownMusic;
             gm.player = furat.GetComponent<PlayerStats>();
             hud.player = gm.player;
 

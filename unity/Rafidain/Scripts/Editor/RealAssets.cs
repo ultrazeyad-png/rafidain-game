@@ -25,7 +25,8 @@ namespace Rafidain.EditorTools
         public static void CreateFolders()
         {
             foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms", "Houses", "Grass", "Sky" }) RafidainSceneBuilder.EnsureFolder($"{NatureRoot}/{k}");
-            foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry" })
+            foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry",
+                                      "music_explore", "music_boss", "music_title" })
                 RafidainSceneBuilder.EnsureFolder($"{SoundRoot}/{k}");
             AssetDatabase.Refresh();
             EditorUtility.DisplayDialog("Rafidain", "Folders created under Assets/Rafidain/Nature and Assets/Rafidain/Sounds.\n\nDrop real models / sounds in them, then Rafidain > Build ALL Governorates.", "OK");
@@ -39,7 +40,8 @@ namespace Rafidain.EditorTools
             foreach (var k in new[] { "Trees", "Rocks", "Bushes", "Palms", "Houses" }) lines.Add($"{k}: {Prefabs(k).Length} models");
             lines.Add($"Grass: {Textures("Grass").Length} textures");
             lines.Add($"Sky: {(Sky() != null ? "yes" : "no")}");
-            foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry" })
+            foreach (var k in new[] { "swing", "hit", "block", "step", "roll", "pickup", "death", "wind", "boss", "fire", "river", "parry",
+                                      "music_explore", "music_boss", "music_title" })
                 lines.Add($"sound {k}: {Clips(k).Length}");
             EditorUtility.DisplayDialog("Rafidain - real assets", string.Join("\n", lines), "OK");
         }
@@ -239,6 +241,19 @@ namespace Rafidain.EditorTools
 
         public static AudioClip[] Clips(string name)
         {
+            if (name.StartsWith("music"))
+                foreach (var g in Guids($"{SoundRoot}/{name}", "t:AudioClip"))
+                {
+                    var imp = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(g)) as AudioImporter;
+                    if (imp == null) continue;
+                    var st = imp.defaultSampleSettings;
+                    if (st.loadType == AudioClipLoadType.Streaming) continue;
+                    st.loadType = AudioClipLoadType.Streaming;
+                    st.compressionFormat = AudioCompressionFormat.Vorbis;
+                    st.quality = 0.6f;
+                    imp.defaultSampleSettings = st;
+                    imp.SaveAndReimport();
+                }
             return Guids($"{SoundRoot}/{name}", "t:AudioClip")
                 .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
                 .Where(c => c != null).OrderBy(c => c.name).ToArray();

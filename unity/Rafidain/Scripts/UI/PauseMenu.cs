@@ -17,6 +17,7 @@ namespace Rafidain
         Text volumeLabel;
         Text invertLabel;
         Text hapticsLabel;
+        Text musicLabel;
         GameObject controlsPanel;
         GameObject statsPanel;
         RectTransform routeRoot;
@@ -191,6 +192,8 @@ namespace Rafidain
             }
             if (volumeLabel != null)
                 volumeLabel.text = Mathf.RoundToInt(PlayerPrefs.GetFloat("rafidain_volume", 1f) * 100f) + "%  :" + ArabicText.Fix("الصوت");
+            if (musicLabel != null)
+                musicLabel.text = Mathf.RoundToInt(AudioManager.MusicVolume * 100f) + "%  :" + ArabicText.Fix("الموسيقى");
             if (hapticsLabel != null)
                 hapticsLabel.text = ArabicText.Fix(Haptics.Enabled ? "الاهتزاز: نعم" : "الاهتزاز: لا");
             if (invertLabel != null)
@@ -247,6 +250,17 @@ namespace Rafidain
             var ib = MakeButton(panel.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0, -95), new Vector2(520, 64), 26);
             invertLabel = ib.GetComponentInChildren<Text>();
             ib.onClick.AddListener(ToggleInvert);
+            var mb = MakeButton(panel.transform, "", new Vector2(0.5f, 0.5f), new Vector2(-420, -95), new Vector2(280, 64), 24);
+            musicLabel = mb.GetComponentInChildren<Text>();
+            mb.onClick.AddListener(() =>
+            {
+                float[] steps = { 0f, 0.25f, 0.55f, 0.8f, 1f };
+                float cur = AudioManager.MusicVolume;
+                int idx = 0;
+                for (int i = 0; i < steps.Length; i++) if (Mathf.Abs(steps[i] - cur) < 0.05f) idx = i;
+                AudioManager.MusicVolume = steps[(idx + 1) % steps.Length];
+                RefreshLabels();
+            });
             if (Application.isMobilePlatform)
             {
                 var hb = MakeButton(panel.transform, "", new Vector2(0.5f, 0.5f), new Vector2(420, -95), new Vector2(280, 64), 24);

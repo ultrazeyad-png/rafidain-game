@@ -563,6 +563,9 @@ namespace Rafidain.EditorTools
             am.wind = ProceduralAudio.Get("wind");
             am.boss = ProceduralAudio.Get("boss");
             am.parry = ProceduralAudio.Get("parry");
+            am.exploreMusic = RealAssets.Clips("music_explore");
+            am.bossTracks = RealAssets.Clips("music_boss");
+            am.titleMusic = RealAssets.Clips("music_title");
 
             // every real sound folder with more than one file becomes a set of random variations
             am.variations.Clear();
