@@ -818,12 +818,13 @@ namespace Rafidain.EditorTools
             }
             mat.SetTexture("_BaseMap", diffuse);
             mat.SetFloat("_Smoothness", 0.06f);
+            mat.SetColor("_BaseColor", new Color(0.82f, 0.8f, 0.78f));   // calm the warm sun on red stone
             if (normal != null) { mat.SetTexture("_BumpMap", normal); mat.EnableKeyword("_NORMALMAP"); mat.SetFloat("_BumpScale", 1.2f); }
             EditorUtility.SetDirty(mat);
 
             const float Cell = 2f;
-            const float Tile = 4f;           // metres per texture repeat on the wall
-            const float MinSteep = 36f;
+            const float Tile = 8f;           // metres per texture repeat on the wall (bigger = fewer visible repeats)
+            const float MinSteep = 30f;
             int n = Mathf.FloorToInt(Size / Cell);
             var verts = new System.Collections.Generic.List<Vector3>();
             var uvs = new System.Collections.Generic.List<Vector2>();
