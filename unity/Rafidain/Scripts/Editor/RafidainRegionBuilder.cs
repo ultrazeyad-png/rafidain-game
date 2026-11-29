@@ -835,28 +835,57 @@ namespace Rafidain.EditorTools
                 float u = Mathf.Clamp01(x / Size), v = Mathf.Clamp01(z / Size);
                 return new Vector3(x, td.GetInterpolatedHeight(u, v), z) + td.GetInterpolatedNormal(u, v) * 0.06f;
             }
+            // marching squares over the steepness field: the skin's border follows a smooth line instead of square steps
+            var steep = new float[n + 1, n + 1];
+            for (int iz = 0; iz <= n; iz++)
+                for (int ix = 0; ix <= n; ix++)
+                {
+                    float u = Mathf.Clamp01(ix * Cell / Size), v = Mathf.Clamp01(iz * Cell / Size);
+                    steep[ix, iz] = td.GetInterpolatedHeight(u, v) < WaterLevel + 0.5f ? 0f : td.GetSteepness(u, v);
+                }
+            var poly = new System.Collections.Generic.List<Vector2>(8);
+            int[] cx = { 0, 1, 1, 0 }, cz = { 0, 0, 1, 1 };
             for (int iz = 0; iz < n; iz++)
             {
                 for (int ix = 0; ix < n; ix++)
                 {
-                    float x = ix * Cell, z = iz * Cell;
-                    float cu = (x + Cell * 0.5f) / Size, cv = (z + Cell * 0.5f) / Size;
-                    if (td.GetSteepness(cu, cv) < MinSteep) continue;
-                    if (td.GetInterpolatedHeight(cu, cv) < WaterLevel + 0.5f) continue;
-                    Vector3 cn = td.GetInterpolatedNormal(cu, cv);
+                    float s0 = steep[ix, iz], s1 = steep[ix + 1, iz], s2 = steep[ix + 1, iz + 1], s3 = steep[ix, iz + 1];
+                    if (s0 < MinSteep && s1 < MinSteep && s2 < MinSteep && s3 < MinSteep) continue;
+                    float[] sv = { s0, s1, s2, s3 };
+                    poly.Clear();
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int k2 = (k + 1) % 4;
+                        var a = new Vector2((ix + cx[k]) * Cell, (iz + cz[k]) * Cell);
+                        var b2 = new Vector2((ix + cx[k2]) * Cell, (iz + cz[k2]) * Cell);
+                        bool ina = sv[k] >= MinSteep, inb = sv[k2] >= MinSteep;
+                        if (ina) poly.Add(a);
+                        if (ina != inb)
+                        {
+                            float t = Mathf.Clamp01((MinSteep - sv[k]) / (sv[k2] - sv[k]));
+                            poly.Add(Vector2.Lerp(a, b2, t));
+                        }
+                    }
+                    if (poly.Count < 3) continue;
+
+                    var centre = Vector2.zero;
+                    foreach (var q2 in poly) centre += q2;
+                    centre /= poly.Count;
+                    Vector3 cn = td.GetInterpolatedNormal(Mathf.Clamp01(centre.x / Size), Mathf.Clamp01(centre.y / Size));
                     // project the texture from the direction the ground faces most: side for walls, top for gentle slopes
                     float ax = Mathf.Abs(cn.x), ay = Mathf.Abs(cn.y), az = Mathf.Abs(cn.z);
                     int axis = ay >= ax && ay >= az ? 1 : ax > az ? 0 : 2;
+
                     int b = verts.Count;
-                    Vector3[] q = { P(x, z), P(x + Cell, z), P(x + Cell, z + Cell), P(x, z + Cell) };
-                    foreach (var p in q)
+                    foreach (var q2 in poly)
                     {
+                        var p = P(q2.x, q2.y);
                         verts.Add(p);
                         uvs.Add(axis == 0 ? new Vector2(p.z / Tile, p.y / Tile) : axis == 2 ? new Vector2(p.x / Tile, p.y / Tile) : new Vector2(p.x / Tile, p.z / Tile));
                         nrms.Add(td.GetInterpolatedNormal(Mathf.Clamp01(p.x / Size), Mathf.Clamp01(p.z / Size)));
                     }
-                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
-                    tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                    // fan triangles; the corner walk above is counter-clockwise seen from above, so flip for Unity
+                    for (int k = 1; k + 1 < poly.Count; k++) { tris.Add(b); tris.Add(b + k + 1); tris.Add(b + k); }
                 }
             }
             if (verts.Count == 0) return;
@@ -877,7 +906,7 @@ namespace Rafidain.EditorTools
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // the terrain under it already casts
             go.isStatic = true;
-            Debug.Log($"[Rafidain] {R.name}: cliff skin {verts.Count / 4} wall tiles");
+            Debug.Log($"[Rafidain] {R.name}: cliff skin {tris.Count / 3} triangles");
         }
 
         static void PaintTerrain(TerrainData td)
