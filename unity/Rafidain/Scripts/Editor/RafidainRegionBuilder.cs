@@ -691,6 +691,7 @@ namespace Rafidain.EditorTools
                 if (R.river) BuildBridge(world, stone);
                 BuildArena(world, stone, glow);
                 BuildLandmark(world, terrainData, stone, mud1, limestone, glow, ember);
+                BuildCliffSkin(world, terrainData);
 
                 EditorUtility.DisplayProgressBar("Rafidain", "Planting oak forest and rocks…", 0.75f);
                 ScatterNature(world, terrainData, bark, leaves, rockMat);
@@ -797,6 +798,83 @@ namespace Rafidain.EditorTools
             h = Mathf.Lerp(h, ArenaHeight, Smooth(72f, 48f, dArena));
 
             return Mathf.Clamp(h, 0f, MaxH - 1f);
+        }
+
+        /// <summary>
+        /// Terrain textures are projected from above, so on steep valley walls they stretch into long streaks.
+        /// Where the ground is steep we lay a thin "skin" mesh over the terrain whose UVs are projected from the side
+        /// (by the wall's facing), using the real rock texture — the walls then read as real stone, not smeared paint.
+        /// Only when a real Rock texture was imported.
+        /// </summary>
+        static void BuildCliffSkin(Transform world, TerrainData td)
+        {
+            FindImported("Rock", out var diffuse, out var normal);
+            if (diffuse == null) return;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>($"{Gen}/CliffSkin.mat");
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, $"{Gen}/CliffSkin.mat");
+            }
+            mat.SetTexture("_BaseMap", diffuse);
+            mat.SetFloat("_Smoothness", 0.06f);
+            if (normal != null) { mat.SetTexture("_BumpMap", normal); mat.EnableKeyword("_NORMALMAP"); mat.SetFloat("_BumpScale", 1.2f); }
+            EditorUtility.SetDirty(mat);
+
+            const float Cell = 2f;
+            const float Tile = 4f;           // metres per texture repeat on the wall
+            const float MinSteep = 36f;
+            int n = Mathf.FloorToInt(Size / Cell);
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var nrms = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            Vector3 P(float x, float z)
+            {
+                float u = Mathf.Clamp01(x / Size), v = Mathf.Clamp01(z / Size);
+                return new Vector3(x, td.GetInterpolatedHeight(u, v), z) + td.GetInterpolatedNormal(u, v) * 0.06f;
+            }
+            for (int iz = 0; iz < n; iz++)
+            {
+                for (int ix = 0; ix < n; ix++)
+                {
+                    float x = ix * Cell, z = iz * Cell;
+                    float cu = (x + Cell * 0.5f) / Size, cv = (z + Cell * 0.5f) / Size;
+                    if (td.GetSteepness(cu, cv) < MinSteep) continue;
+                    if (td.GetInterpolatedHeight(cu, cv) < WaterLevel + 0.5f) continue;
+                    Vector3 cn = td.GetInterpolatedNormal(cu, cv);
+                    bool faceX = Mathf.Abs(cn.x) > Mathf.Abs(cn.z);   // which side the wall faces decides the projection
+                    int b = verts.Count;
+                    Vector3[] q = { P(x, z), P(x + Cell, z), P(x + Cell, z + Cell), P(x, z + Cell) };
+                    foreach (var p in q)
+                    {
+                        verts.Add(p);
+                        uvs.Add(faceX ? new Vector2(p.z / Tile, p.y / Tile) : new Vector2(p.x / Tile, p.y / Tile));
+                        nrms.Add(td.GetInterpolatedNormal(Mathf.Clamp01(p.x / Size), Mathf.Clamp01(p.z / Size)));
+                    }
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
+                    tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+                }
+            }
+            if (verts.Count == 0) return;
+            var mesh = new Mesh { name = R.id + "_CliffSkin", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetNormals(nrms);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            string meshPath = $"{Gen}/{R.id}_CliffSkin.asset";
+            AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
+            var go = new GameObject("Cliff Skin");
+            go.transform.SetParent(world);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // the terrain under it already casts
+            go.isStatic = true;
+            Debug.Log($"[Rafidain] {R.name}: cliff skin {verts.Count / 4} wall tiles");
         }
 
         static void PaintTerrain(TerrainData td)
