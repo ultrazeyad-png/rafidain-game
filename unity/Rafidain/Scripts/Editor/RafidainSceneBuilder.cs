@@ -274,8 +274,18 @@ namespace Rafidain.EditorTools
             b.displayName = display;
             b.fireLight = light;
             // a point light needs 6 shadow maps: keep each one small so all the flames fit in the shadow atlas
+            // (the property setter only works in play mode, so write the serialized field)
             var lightData = light.GetUniversalAdditionalLightData();
-            if (lightData != null) lightData.additionalLightsShadowResolutionTier = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow;
+            if (lightData != null)
+            {
+                var so = new SerializedObject(lightData);
+                var tier = so.FindProperty("m_AdditionalLightsShadowResolutionTier");
+                if (tier != null)
+                {
+                    tier.intValue = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
             b.spawnPoint = spawn;
             return b;
         }
