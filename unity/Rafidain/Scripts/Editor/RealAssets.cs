@@ -73,7 +73,18 @@ namespace Rafidain.EditorTools
             if (go == null) go = Object.Instantiate(src, parent);
             go.transform.position = position;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            go.transform.localScale = src.transform.localScale * scale;
+            // models come in all sizes (Megascans in cm, others in m): measure and size them in metres
+            go.transform.localScale = src.transform.localScale;
+            float measured = 0f;
+            bool any = false;
+            Bounds b = default;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (any) measured = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            float target = BaseSize(kind) * scale;
+            go.transform.localScale = src.transform.localScale * (measured > 0.001f ? target / measured : scale);
             go.isStatic = true;
             var mat = MaterialFor(src);
             if (mat != null)
@@ -84,6 +95,18 @@ namespace Rafidain.EditorTools
                     r.sharedMaterials = mats;
                 }
             return go;
+        }
+
+        /// <summary>Typical size in metres of one model of this kind at scale 1.</summary>
+        static float BaseSize(string kind)
+        {
+            switch (kind)
+            {
+                case "Trees": return 8f;
+                case "Palms": return 10f;
+                case "Bushes": return 1.3f;
+                default: return 2f;     // rocks
+            }
         }
 
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
