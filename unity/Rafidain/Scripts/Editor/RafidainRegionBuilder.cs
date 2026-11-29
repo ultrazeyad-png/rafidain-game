@@ -824,7 +824,7 @@ namespace Rafidain.EditorTools
 
             const float Cell = 2f;
             const float Tile = 8f;           // metres per texture repeat on the wall (bigger = fewer visible repeats)
-            const float MinSteep = 30f;
+            const float MinSteep = 18f;
             int n = Mathf.FloorToInt(Size / Cell);
             var verts = new System.Collections.Generic.List<Vector3>();
             var uvs = new System.Collections.Generic.List<Vector2>();
@@ -844,13 +844,15 @@ namespace Rafidain.EditorTools
                     if (td.GetSteepness(cu, cv) < MinSteep) continue;
                     if (td.GetInterpolatedHeight(cu, cv) < WaterLevel + 0.5f) continue;
                     Vector3 cn = td.GetInterpolatedNormal(cu, cv);
-                    bool faceX = Mathf.Abs(cn.x) > Mathf.Abs(cn.z);   // which side the wall faces decides the projection
+                    // project the texture from the direction the ground faces most: side for walls, top for gentle slopes
+                    float ax = Mathf.Abs(cn.x), ay = Mathf.Abs(cn.y), az = Mathf.Abs(cn.z);
+                    int axis = ay >= ax && ay >= az ? 1 : ax > az ? 0 : 2;
                     int b = verts.Count;
                     Vector3[] q = { P(x, z), P(x + Cell, z), P(x + Cell, z + Cell), P(x, z + Cell) };
                     foreach (var p in q)
                     {
                         verts.Add(p);
-                        uvs.Add(faceX ? new Vector2(p.z / Tile, p.y / Tile) : new Vector2(p.x / Tile, p.y / Tile));
+                        uvs.Add(axis == 0 ? new Vector2(p.z / Tile, p.y / Tile) : axis == 2 ? new Vector2(p.x / Tile, p.y / Tile) : new Vector2(p.x / Tile, p.z / Tile));
                         nrms.Add(td.GetInterpolatedNormal(Mathf.Clamp01(p.x / Size), Mathf.Clamp01(p.z / Size)));
                     }
                     tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
