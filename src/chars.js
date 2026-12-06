@@ -1,5 +1,10 @@
 /* ---------- characters (rounded) ---------- */
-const HC={skin:'#c98d5c',skin2:'#b57c4e',cloth:'#dccfae',vest:'#5c3a28',red:'#b3232f',gold:'#d4ac50',white:'#efe7d8',beard:'#1a120e',bisht:'#1c1622',boot:'#2c1e17',pants:'#a39678',steel:'#e8ecf4',wood:'#5a3a22'};
+// Furat dresses as an old Arab warrior: a wound turban, a mail shirt over a long qamis, a leather belt over a sash,
+// a camel-hair cloak, sirwal and leather khuff boots, and a round hide shield (daraqa) with an iron boss.
+const HC={skin:'#c98d5c',skin2:'#b57c4e',cloth:'#d8cab0',vest:'#80858e',red:'#7c2a24',gold:'#b48a48',white:'#efe7d8',beard:'#1a120e',bisht:'#4a3424',boot:'#4a3222',pants:'#6c6152',steel:'#e8ecf4',wood:'#5a3a22',
+  turban:'#262230',turban2:'#3a3346',strap:'#4e3220',hide:'#8a6238',iron:'#a3a8b0'};
+// A darker shade of a colour (mail rings, the collar).
+const dkc=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('');
 function saif(){   // curved Arab saif: wrapped grip, hooked pommel, quillons, ridged blade with a bright edge
   cyl(1.8,7,1.8,'#33201a',0,.8,0);for(let i=0;i<3;i++)cyl(2.05,.55,2.05,HC.gold,0,-1.2+i*2,0);
   push();T(0,4.4,0);RZ(.6);sph(2.4,3.6,2.2,HC.gold,0,.9,0);sph(1.5,1.5,1.5,'#b3232f',.2,2.6,0);pop();
@@ -117,13 +122,19 @@ function drawHero(){dressHero();
     push();T(0,24.4,sd*3.6);RZ(hip);sph(6.2,13.8,6.4,HC.pants,0,-6,0);T(0,-11.5,0);RZ(-knee);
     sph(5.1,12.6,5.3,HC.pants,0,-5,0);sph(5.2,6,5.4,HC.boot,0,-8.4,0);T(0,-10.3,0);RZ(knee-hip);sph(8.4,4.4,5.6,HC.boot,1.5,0,0);pop();}
   fru(13.4,17,15.6,HC.cloth,0,25.5,0);
+  fru(13.8,8,16.2,HC.vest,0,29.4,0);for(const y of[26.6,29,31.4])cyl(12.6-(y-25.4)*.42,.5,14.8-(y-25.4)*.48,dkc(HC.vest,.62),0,y,0);
   // upper body: leans, twists with the stride and the swing, breathes when standing
   push();T(0,30,0);RY(twist);RZ(upLean);RX(Math.sin(time*.8)*.02*(1-mk));T(0,-30+br,0);
   push();T(-5.6,43.5,0);RZ(-.16-Math.sin(time*3)*.03-.2*mk);
   sph(3.6,35,19,HC.bisht,-.5,-17,0);sph(3.2,7,20,HC.bisht,-.2,-1.5,0);
   sph(1.3,34,1.5,HC.gold,.7,-17,8.6);sph(1.3,34,1.5,HC.gold,.7,-17,-8.6);pop();
-  sph(11.2,17.5,14.8,HC.vest,0,37.5,0);sph(4.2,11.5,7.2,HC.cloth,3.7,38.6,0);
-  cyl(11.8,3.4,14.8,HC.red,0,31,0);sph(2.6,3.8,3.6,HC.gold,5.6,31,0);
+  sph(11.2,17.5,14.8,HC.vest,0,37.5,0);
+  for(const y of[33.2,36,38.8,41.6]){const w=Math.sqrt(Math.max(0,1-Math.pow((y-37.5)/8.75,2)));cyl(11.2*w+.5,.5,14.8*w+.5,dkc(HC.vest,.6),0,y,0);}
+  sph(3.6,4.6,6.4,HC.cloth,3.3,44.6,0);
+  cyl(12.2,3,15.2,HC.red,0,31.2,0);cyl(12.5,1.3,15.5,HC.strap,0,31.2,0);sph(2.2,2.6,3,HC.gold,6.1,31.2,0);
+  push();T(5.4,37.6,0);RX(-.62);box(.9,17,2.4,HC.strap,0,0,0);pop();
+  push();T(-5.4,37.6,0);RX(.62);box(.9,17,2.4,HC.strap,0,0,0);pop();
+  push();T(6.3,29.6,-4.6);RZ(-.35);sph(1.7,6.4,2.2,HC.strap,0,-2.4,0);sph(1.9,2.2,2.4,HC.gold,0,1.4,0);sph(1.4,1.4,1.6,HC.gold,.8,-5.6,0);pop();
   push();T(5.2,29.6,-3.4);RZ(.18+.14*mk+sw*.1*mk);sph(1.7,9.5,3.2,HC.red,0,-4.2,0);pop();
   // head (turns a little against the torso so the eyes stay forward)
   push();T(.3,45,0);RY(-twist*.6);RZ(-upLean*.5+tilt);T(-.3,-45,0);
@@ -133,13 +144,15 @@ function drawHero(){dressHero();
   sph(2.3,3,2.1,HC.skin2,5.2,hy-.5,0);
   sph(7.6,6.4,8.3,HC.beard,2.1,hy-3.4,0);sph(4.6,4.8,5.2,HC.beard,3.7,hy-5.3,0);sph(1.7,1.4,5.4,HC.beard,5,hy-2,0);
   for(const sd of[-1,1]){sph(1.3,1.5,2.2,'#f4efe6',4.6,hy+1,sd*1.95);sph(.9,1.2,1.3,'#120c0a',5,hy+1,sd*1.95);box(.8,.7,2.6,'#120c0a',4.8,hy+2.4,sd*1.95);}
-  sph(10.8,7.8,10.4,HC.white,-.3,hy+3,0);
-  fru(12.8,14,12.6,HC.white,-2.7,hy-3.4,0);
-  for(const d of[[1.25,-1],[1.9,-5],[2.6,-2],[3.14,-6],[3.7,-2],[4.4,-5],[5.05,-1],[2.2,-8.5],[4.1,-8.5],[3.14,-10]]){const r=5.2-d[1]*.15;
-    sph(1.5,1.5,1.5,HC.red,-2.7+Math.cos(d[0])*r,hy+d[1],Math.sin(d[0])*r);}
-  cyl(11.5,1.3,11.1,'#0b090b',-.3,hy+3.4,0);cyl(10.5,1.3,10.1,'#0b090b',-.3,hy+4.8,0);
+  // the turban: a dome wound round in layers, its tail hanging down the back, the end of it wrapped at the neck
+  sph(10.4,7.8,10,HC.turban,-.5,hy+5.2,0);
+  cyl(11.4,2,11,HC.turban2,-.4,hy+3.6,0);
+  push();T(-.5,hy+5.3,0);RX(.16);RZ(-.08);cyl(10.9,1.8,10.6,HC.turban,0,0,0);pop();
+  push();T(-.6,hy+6.8,0);RX(-.18);RZ(-.12);cyl(9.6,1.7,9.3,HC.turban2,0,0,0);pop();
+  push();T(-5.6,hy+3,2.4);RX(-.12);RZ(-.22);sph(2.4,13,3.4,HC.turban2,0,-6,0);pop();
+  sph(9.8,3.4,10.2,HC.turban2,.4,hy-6.6,0);
   pop();
-  sph(10.5,4.4,16.5,HC.white,-3.6,42.8,0);
+  sph(10.5,4.4,16.5,dkc(HC.vest,.78),-1.8,43,0);
   // arms: weapon in the right hand (+z side), shield or second sword in the left
   const armed=!(st==='sleep'||(st==='wake'&&P.t<1.3));
   const RW_={glaive:glaiveW,axe:axeW,dagger:daggerW}[wpn]||saif;
@@ -148,12 +161,12 @@ function drawHero(){dressHero();
   if(wpn==='shield'&&armed){push();if(st==='heal'||st==='aim'){T(-3,26,-14);RX(PI/2);RZ(.2);}else 
     if(guardUp){T(12,35,-2.5);RZ(PI/2);}else{T(2,31,-12);RX(PI/2);}
     const SL=wl('shield');if(SL>=7){cyl(23.5,.6,23.5,SL>=10?'#ffd27a':'#e8c87a',0,-.9,0,1,.5);}
-    cyl(22.5,1.2,22.5,HC.gold,0,-.5,0);cyl(20.4,1.9,20.4,'#7a4a2a',0,0,0);sph(7.5,5,7.5,HC.gold,0,guardUp?-1:-1,0);pop();}
+    cyl(22.5,1.2,22.5,HC.gold,0,-.5,0);cyl(20.4,1.9,20.4,HC.hide,0,0,0);cyl(13,2.1,13,dkc(HC.hide,.8),0,0,0);sph(7.5,5,7.5,HC.iron,0,-1,0);pop();}
   pop();
   pop();
   if(!armed){   // his sword and shield lie on the ground beside him while he sleeps
     push();T(P.x+14,P.ry+1.6,P.z+30);RY(.5);RX(PI/2);RZ(PI/2);saif();pop();
-    push();T(P.x+44,P.ry+1.4,P.z+22);cyl(22.5,1.2,22.5,HC.gold,0,-.5,0);cyl(20.4,1.9,20.4,'#7a4a2a',0,0,0);sph(7.5,5,7.5,HC.gold,0,.6,0);pop();}
+    push();T(P.x+44,P.ry+1.4,P.z+22);cyl(22.5,1.2,22.5,HC.gold,0,-.5,0);cyl(20.4,1.9,20.4,HC.hide,0,0,0);sph(7.5,5,7.5,HC.iron,0,.6,0);pop();}
   gAlpha=1;
 }
 function drawSwoosh(){drawTrail();}

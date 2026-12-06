@@ -51,6 +51,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #dlg{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;width:min(560px,92%);background:rgba(14,10,14,.9);border:1px solid rgba(200,170,120,.5);border-radius:8px;padding:9px 16px 7px;display:none;z-index:6;text-align:right}
 #dlg.on{display:block}#dN{color:#f0b868;font-size:14px}#dT{margin:3px 0 4px;font-size:16.5px;line-height:1.55;color:#f1e6d0}#dlg small{color:#8d7f76;font-size:11.5px}
 #cine{position:absolute;inset:0;display:none;z-index:7;pointer-events:none}
+.desk .btn,.desk #jb{display:none!important}.desk #jz,.desk #cz{cursor:crosshair}.deskHint{display:none}.desk .deskHint{display:block}.desk .touchHint{display:none}.desk #bRest::after{content:' (F)'}
 .cine #cine{display:block}.cine .btn,.cine #jz,.cine #cz,.cine #jb,.cine #bRest,.cine #hud{display:none!important}
 #cFade{position:absolute;inset:0;background:#000;opacity:0}#cFade.go{animation:cfo 1.4s both}@keyframes cfo{0%{opacity:1}55%{opacity:1}100%{opacity:0}}
 #cine i{position:absolute;left:0;right:0;height:13%;background:#000}#cine i.t{top:0}#cine i.b{bottom:0}
@@ -194,7 +195,8 @@ body{background:#050509;color:#eadfc9}
   <button id="go">ابدأ الرحلة</button>
   <button id="newg" class="ghost" hidden>رحلة جديدة</button>
   <p class="hint" id="acct"></p>
-  <p class="hint">يسار الشاشة: حركة. اسحب بيمين الشاشة: تدوير الكاميرا.<br><b>ضربة</b>: ضغطة خفيفة، وإذا بقيت ضاغط تطلع قوية. <b>قفز</b> ثم ضربة = ضربة ساحقة. <b>صد</b> ويا الترس، و<b>قفل</b> يثبت الكاميرا على العدو.<br>احچي ويا الناس واحفظ كلامهم: الألغاز حلها بيه، ودفترك بشاشة <b>الخريطة</b> ويا الوقت والجودة.</p>
+  <p class="hint deskHint"><b>W A S D</b> حركة · <b>الماوس</b> الكاميرا · <b>كلك يسار</b> ضربة (اضغط وخليه = قوية) · <b>كلك يمين</b> صد<br><b>Space</b> قفز · <b>Shift</b> دحرجة · <b>E</b> علاج · <b>F</b> تفاعل/استراحة · <b>Q</b> أو <b>عجلة الماوس</b> قفل على العدو<br><b>B</b> قوس · <b>V</b> سحر · <b>M</b> خريطة · <b>Esc</b> يطلع الماوس</p>
+  <p class="hint touchHint">يسار الشاشة: حركة. اسحب بيمين الشاشة: تدوير الكاميرا.<br><b>ضربة</b>: ضغطة خفيفة، وإذا بقيت ضاغط تطلع قوية. <b>قفز</b> ثم ضربة = ضربة ساحقة. <b>صد</b> ويا الترس، و<b>قفل</b> يثبت الكاميرا على العدو.<br>احچي ويا الناس واحفظ كلامهم: الألغاز حلها بيه، ودفترك بشاشة <b>الخريطة</b> ويا الوقت والجودة.</p>
 </div></div>
 
 <div class="ov" id="shrine"><div class="card">
@@ -1393,17 +1395,47 @@ cz.addEventListener('pointermove',e=>{if(e.pointerId!==cid)return;const p=loc(e)
 const cend=e=>{if(e.pointerId!==cid)return;cid=null;input.camDown=false;};
 cz.addEventListener('pointerup',cend);cz.addEventListener('pointercancel',cend);
 const KEYS={c:'block',a:'kl',d:'kr',w:'ku',s:'kd',arrowleft:'cl',arrowright:'cr'};
-window.addEventListener('keydown',e=>{if(e.key==='F3'){e.preventDefault();toggleDiagnostics();return;}const k=e.key.toLowerCase();
+// The key by its place on the keyboard, so W A S D work whatever the layout (Arabic or English).
+const keyOf=e=>{const c=e.code||'';if(/^Key[A-Z]$/.test(c))return c.slice(3).toLowerCase();if(c==='Space')return ' ';if(c==='ShiftLeft'||c==='ShiftRight')return 'shift';
+  if(/^Arrow/.test(c))return c.toLowerCase();if(c==='Tab')return 'tab';if(c==='Escape')return 'escape';return (e.key||'').toLowerCase();};
+window.addEventListener('keydown',e=>{if(e.key==='F3'){e.preventDefault();toggleDiagnostics();return;}const k=keyOf(e);
   if(KEYS[k]){input[KEYS[k]]=true;e.preventDefault();return;}
   if(e.repeat)return;
   if(k==='j')act('atk');else if(k==='k')act('heavy');else if(k==='l'||k==='shift')act('roll');
-  else if(k===' '){e.preventDefault();act('jump');}else if(k==='e'||k==='r')act('heal');else if(k==='b')act('bow');else if(k==='v')act('cast');else if(k==='f'){if(dlg)nextDlg();else ctxAct();}else if(k==='q'||k==='tab'){e.preventDefault();toggleLock();}else if(k==='m'){if(mapOpen)closeMap();else openMap();}
+  else if(k===' '){e.preventDefault();act('jump');}else if(k==='e'||k==='r')act('heal');else if(k==='b')act('bow');else if(k==='v')act('cast');else if(k==='f'){if(dlg)nextDlg();else ctxAct();}else if(k==='q'||k==='tab'){e.preventDefault();toggleLock();}else if(k==='m'){if(mapOpen)closeMap();else openMap();}else if(k==='escape'&&mapOpen)closeMap();
   else if(k==='arrowup')cam.pitch=clamp(cam.pitch+.1,-.25,1.3);else if(k==='arrowdown')cam.pitch=clamp(cam.pitch-.1,-.25,1.3);});
-window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(KEYS[k])input[KEYS[k]]=false;});
+window.addEventListener('keyup',e=>{const k=keyOf(e);if(KEYS[k])input[KEYS[k]]=false;});
 window.addEventListener('blur',()=>{input.kl=input.kr=input.ku=input.kd=input.cl=input.cr=false;input.jx=input.jy=0;input.atkDown=false;input.block=false;});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 
-const begin=()=>{initAudio();setEnvironment(REG);goFull();$('title').classList.remove('on');if(!stats.intro&&REG==='duhok')startCine();else{paused=false;say(RNAME,'#d9cbb0',3);}};
+/* ================= PC: mouse ================= */
+// A computer with a mouse: the touch buttons hide, the mouse turns the camera (pointer lock),
+// left click strikes (held = heavy), right click blocks, middle click / wheel locks on.
+const DESK=window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches;
+if(DESK)document.body.classList.add('desk');
+const inPlay=()=>!paused&&!mapOpen&&!dlg&&!root.classList.contains('cine')&&!document.querySelector('.ov.on');
+const locked=()=>!!document.pointerLockElement;
+function grabMouse(){if(locked()||!root.requestPointerLock)return;try{const r=root.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(()=>{try{root.requestPointerLock();}catch(_){}});}catch(_){try{root.requestPointerLock();}catch(__){}}}
+// Mouse presses on the play area never reach the touch joystick / camera zones.
+window.addEventListener('pointerdown',e=>{if(DESK&&e.pointerType==='mouse'&&(locked()||e.target===jz||e.target===cz))e.stopPropagation();},true);
+window.addEventListener('mousedown',e=>{
+  if(!DESK)return;
+  if(!locked()){if((e.target===jz||e.target===cz||e.target===glc)&&inPlay()&&e.button===0){e.preventDefault();grabMouse();}return;}
+  e.preventDefault();
+  if(!inPlay())return;
+  if(e.button===0){input.atkDown=true;input.hold=0;input.hv=false;act('atk');}
+  else if(e.button===2)input.block=true;
+  else if(e.button===1)toggleLock();
+});
+window.addEventListener('mouseup',e=>{if(!DESK)return;if(e.button===0)input.atkDown=false;else if(e.button===2)input.block=false;});
+window.addEventListener('mousemove',e=>{if(!locked()||!inPlay())return;
+  cam.yaw+=(e.movementX||0)*.0026;cam.pitch=clamp(cam.pitch+(e.movementY||0)*.0019,-.25,1.3);});
+let wheelT=0;window.addEventListener('wheel',e=>{if(!locked()||!inPlay())return;const n=performance.now();if(n-wheelT>350){wheelT=n;toggleLock();}},{passive:true});
+document.addEventListener('pointerlockchange',()=>{if(!locked()){input.atkDown=false;input.block=false;}});
+// A menu, dialogue, map or film frees the mouse so its buttons can be clicked.
+setInterval(()=>{if(locked()&&!inPlay())document.exitPointerLock();},200);
+
+const begin=()=>{initAudio();setEnvironment(REG);goFull();$('title').classList.remove('on');if(!stats.intro&&REG==='duhok')startCine();else{paused=false;say(RNAME,'#d9cbb0',3);if(DESK)grabMouse();}};
 $('go').addEventListener('click',begin);
 $('newg').addEventListener('click',()=>{wipe();loadRegion('duhok');applyWorld();updateBtns();respawn();begin();});
 $('rise').addEventListener('click',()=>{$('shrine').classList.remove('on');paused=false;});
