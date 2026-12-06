@@ -97,7 +97,7 @@ function drawSpellFx(){
   if(P.state==='cast'&&P.t<.4){const c=P.spellK==='fire'?'#ff8a30':P.spellK==='bolt'?'#bfe4ff':P.spellK==='drain'?'#b060ff':'#f0d080';sph(9,9,9,c,P.x+Math.cos(P.a)*18,P.y+48,P.z+Math.sin(P.a)*18,1,.9);}
 }
 /* ---------- armour ---------- */
-const ARM={robe:{n:'ثوب الرحالة',def:1,roll:0,pal:{}},
+const ARM={robe:{n:'لبس الفارس العربي',def:1,roll:0,pal:{}},
   mail:{n:'درع الزرد',def:.82,roll:4,pal:{vest:'#6a6e78',cloth:'#9aa0aa',bisht:'#2a2c34',pants:'#5a5e66'}},
   marsh:{n:'ثوب القصب',def:.95,roll:-6,pal:{vest:'#6a6a3a',cloth:'#c8c090',bisht:'#3a3a22',pants:'#8a8458'}},
   lamellar:{n:'الدرع السومري',def:.72,roll:7,pal:{vest:'#8a6a3a',cloth:'#b89060',bisht:'#3a2a18',pants:'#6a5030',red:'#3a5a8a'}},
